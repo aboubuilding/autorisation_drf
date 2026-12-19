@@ -79,4 +79,19 @@ class DocumentsTest extends TestCase
         $service->resoudre($anomalie, 'regenerer_pdf', 'Test', $directeur);
         $disque->assertExists($a->refresh()->chemin_archive);
     }
+
+    public function test_ecrans_du_depot_et_commandes_planifiees(): void
+    {
+        $agent = $this->utilisateur('agent_saisie');
+        $this->source();
+        Storage::disk('archive')->put('_A_TRAITER/agent1/scan.pdf', "%PDF-1.4\nfictif");
+
+        $this->actingAs($agent)->get(route('depot.index'))->assertOk()->assertSee('scan.pdf');
+        $doc = DocumentEntrant::first();
+        $this->actingAs($agent)->get(route('depot.traiter', $doc))->assertOk();
+        $this->actingAs($agent)->get(route('depot.apercu', $doc))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        foreach (['drf:depot', 'drf:archiver', 'drf:rapprocher', 'drf:consolider'] as $commande) {
+            $this->artisan($commande)->assertSuccessful();
+        }
+    }
 }

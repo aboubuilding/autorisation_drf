@@ -172,6 +172,8 @@ class ArchiveService
             'vehicule' => $t->vehicule,
             'lignes' => $t->lignes->where('quantite', '>', 0)->sortBy('produit.ordre_phrase')
                 ->map(fn ($l) => ['produit' => $l->produit->code, 'quantite' => $l->quantite])->values()->all(),
+            // Quantités autorisées par produit : reconstituent le quota à la consolidation
+            'autorisations' => $t->lignes->whereNotNull('total_autorise')->mapWithKeys(fn ($l) => [$l->produit->code => $l->total_autorise])->all(),
             'totaux' => ['total' => (int) $t->lignes->sum('total_autorise'), 'deja_transporte' => (int) $t->lignes->sum('deja_transporte'),
                 'acquitte' => (int) $t->lignes->sum('quantite'), 'restant' => (int) $t->lignes->sum('restant')],
         ];

@@ -13,6 +13,11 @@ class PagesTest extends TestCase
 {
     use RefreshDatabase;
 
+    // La base doit être semée quel que soit le premier test exécuté
+    protected $seed = true;
+
+    protected $seeder = \Database\Seeders\DatabaseSeeder::class;
+
     public function test_toutes_les_pages_pour_tous_les_profils(): void
     {
         $this->seed(DemoSeeder::class);
