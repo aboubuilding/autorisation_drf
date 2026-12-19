@@ -35,3 +35,4 @@ Schedule::command('drf:depot')->cron('*/'.max(1, min(59, (int) config('drf.inbox
 Schedule::command('drf:archiver')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('drf:rapprocher')->dailyAt('12:00');
 Schedule::command('drf:consolider')->dailyAt('13:00')->when(fn () => config('drf.mode') === 'central' && Parametre::valeur('consolidation_planifiee'));
+Schedule::command('queue:work --stop-when-empty --timeout=3600')->everyMinute()->withoutOverlapping();
