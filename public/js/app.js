@@ -90,11 +90,11 @@
         return restantes;
     };
 
-    APP.envoyer = function ($form, supplement) {
+    APP.envoyer = function ($form, supplement, action) {
         const donnees = new FormData($form[0]);
         $.each(supplement || {}, (k, v) => donnees.set(k, v));
         const $boutons = $form.find('[type="submit"]').prop('disabled', true);
-        return $.ajax({ url: $form.attr('action'), method: 'POST', data: donnees, processData: false, contentType: false })
+        return $.ajax({ url: action || $form.attr('action'), method: 'POST', data: donnees, processData: false, contentType: false })
             .done((r) => {
                 APP.afficherErreurs($form, {});
                 if (r.data && r.data.redirect) { window.location.href = r.data.redirect; return; }
@@ -120,10 +120,11 @@
         const bouton = e.originalEvent && e.originalEvent.submitter;
         const $form = $(this);
         const supplement = bouton && bouton.name ? { [bouton.name]: bouton.value } : {};
+        const action = bouton && bouton.getAttribute('formaction');
         const confirmer = (bouton && $(bouton).data('confirmer')) || $form.data('confirmer');
-        if (!confirmer) { APP.envoyer($form, supplement); return; }
+        if (!confirmer) { APP.envoyer($form, supplement, action); return; }
         Swal.fire({ text: confirmer, icon: 'question', showCancelButton: true, confirmButtonText: 'Confirmer', cancelButtonText: 'Annuler', confirmButtonColor: DRF.charte('--drf-green') })
-            .then((r) => { if (r.isConfirmed) APP.envoyer($form, supplement); });
+            .then((r) => { if (r.isConfirmed) APP.envoyer($form, supplement, action); });
     });
 
     /* Boutons d'action : data-action-url, data-methode, data-confirmer, data-motif */

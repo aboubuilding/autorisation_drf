@@ -47,3 +47,19 @@ Chaque ligne : le point, le choix retenu, et l'endroit où le changer.
 | Préfecture de suivi, signataire et itinéraire du type analysé (« à confirmer ») | Wawa ; signataire fictif ; itinéraire du document | Référentiels |
 | Les listes | Pagination, tri et filtres serveur par fragments AJAX (DataTables non requis) | — |
 | `drf-brand.css` importe Google Fonts | Import remplacé par `@font-face` local (Manrope Regular et Bold fournis) | `public/css/drf-brand.css` |
+
+## C. Choix faits pendant la réalisation
+
+| Point | Choix retenu | Où le changer |
+| --- | --- | --- |
+| **Textes fixes des gabarits** (N.B., obligations, rédaction des articles) | Le document de conception ne les décrit que sommairement : **rédaction provisoire, à remplacer par le texte officiel** avant toute émission réelle | `resources/views/documents/` ou modèle téléversé |
+| Articles suivants des modèles 3 et 4 | Non reçus, donc absents | Idem |
+| « Copier sans déplacer » (reprise) | Seule la copie est proposée : la règle interdit de modifier ou supprimer les originaux | — |
+| Échantillon pilote | Les N premiers fichiers du lot (50 par défaut), pas un quota par année | Taille saisie au lancement |
+| Lecture des anciens documents | Règles de reconnaissance construites sur la rédaction des modèles analysés ; à ajuster sur de vrais fichiers historiques | `app/Services/Reprise/ExtracteurService.php` |
+| Reprise des actes de coupe | Lit numéro, date, bénéficiaire et nombre de pieds ; essences et références « Vu » non reprises | Idem |
+| Validation automatique de la reprise | Désactivée (seuil 101) : tout passe par la vérification | Paramètres |
+| Régularisation depuis la boîte de dépôt | Autorisations de transport seulement ; un acte de coupe se rattache par la reprise ou se saisit | `DepotService` |
+| Consolidation | Lit un dossier accessible sur le disque (Drive synchronisé) | Statistiques → Consolidation |
+| Numérotation et validité | Réglées par type, pas dans l'écran Paramètres | Référentiels → Types d'autorisation |
+

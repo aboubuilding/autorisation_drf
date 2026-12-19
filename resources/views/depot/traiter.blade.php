@@ -13,9 +13,9 @@
         <x-carte titre="Rattacher comme pièce jointe" icone="fa-paperclip">
             <form method="POST" action="{{ route('depot.joindre', $doc) }}" data-ajax novalidate>
                 @csrf
-                <x-champ nom="cible" label="Rattacher à" type="select" :options="['source' => 'Une importation', 'transport' => 'Un transport']" valeur="source" :vide="false" col="col-12" />
-                <div data-afficher-si='select[name="cible"]=source'><x-champ nom="source_id" label="Importation" type="select" :options="$sources->pluck('reference', 'id')->all()" col="col-12" /></div>
-                <div data-afficher-si='select[name="cible"]=transport'><x-champ nom="transport_id" label="Transport" type="select" :options="$transports" col="col-12" /></div>
+                <div id="choix-cible"><x-champ nom="cible" label="Rattacher à" type="select" :options="['source' => 'Une importation', 'transport' => 'Un transport']" valeur="source" :vide="false" col="col-12" /></div>
+                <div data-afficher-si="#choix-cible select=source"><x-champ nom="source_id" label="Importation" type="select" :options="$sources->pluck('reference', 'id')->all()" col="col-12" /></div>
+                <div data-afficher-si="#choix-cible select=transport"><x-champ nom="transport_id" label="Transport" type="select" :options="$transports" col="col-12" /></div>
                 <button class="btn btn-primary" type="submit">Rattacher</button>
             </form>
         </x-carte>

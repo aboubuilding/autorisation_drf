@@ -1,58 +1,115 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# DRF Gestion — autorisations forestières
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Saisie, numérotation, impression, archivage et suivi des autorisations de transport, de coupe et de dégagement.
+La conception de référence est dans [docs/CONCEPTION.md](docs/CONCEPTION.md), l'état d'avancement dans [docs/SUIVI.md](docs/SUIVI.md),
+les choix pris sur les points ouverts dans [docs/HYPOTHESES.md](docs/HYPOTHESES.md).
 
-## About Laravel
+## Installation (Windows, Laragon)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Prérequis : Laragon avec PHP 8.3 ou plus (extensions gd, zip, fileinfo, pdo_mysql), MySQL 8 et Composer. LibreOffice est facultatif
+(moteur Word, lecture des anciens fichiers `.doc`).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sh
+composer install
+copy .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Créez la base `autorisation_drf` (utf8mb4), vérifiez les variables `DB_*` du fichier `.env`, puis :
 
-## Contributing
+```sh
+php artisan migrate --seed
+php artisan serve
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+L'application répond sur http://127.0.0.1:8000.
 
-## Code of Conduct
+### Compte administrateur de démarrage
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Adresse | Mot de passe |
+| --- | --- |
+| admin@drf.test | Admin@2026 |
 
-## Security Vulnerabilities
+**Changez ce mot de passe dès la première connexion en production.**
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Jeu de démonstration (fictif)
 
-## License
+```sh
+php artisan db:seed --class=DemoSeeder
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Comptes `directeur@drf.test`, `chef.division@drf.test`, `agent.saisie@drf.test`, `agent.archives@drf.test`, `consultant@drf.test`,
+mot de passe `Demo@2026`. Ne pas charger ce jeu sur une base de production.
+
+L'administrateur configure l'application mais ne saisit ni ne valide d'autorisation (matrice des droits).
+
+## Tâches planifiées
+
+Indispensables pour la boîte de dépôt, les reprises d'archivage, les analyses de lots, le rapprochement et les sauvegardes :
+
+```sh
+php artisan schedule:work
+```
+
+Sur un poste permanent, créez une tâche du Planificateur Windows qui exécute `php artisan schedule:run` chaque minute.
+
+| Commande | Rôle | Fréquence |
+| --- | --- | --- |
+| `drf:depot` | relève `_A_TRAITER` | toutes les `INBOX_SCAN_MINUTES` |
+| `drf:archiver` | relance les archivages en attente | 10 minutes |
+| `drf:sauvegarder` | sauvegarde MySQL vers `_SAUVEGARDES/<Poste>/` | 12 h 30 |
+| `drf:rapprocher` | compare la base et le Drive | 12 h |
+| `drf:consolider` | importe les JSON des postes (mode central, si planifié) | 13 h |
+| `queue:work --stop-when-empty` | file d'attente | chaque minute |
+
+## Réglages du fichier .env
+
+| Variable | Rôle |
+| --- | --- |
+| `POSTE_CODE` | code du poste (modifiable aussi dans Administration → Paramètres) |
+| `APP_MODE` | `poste` (A), `serveur` (B) ou `central` (C) |
+| `ARCHIVE_DRIVER` | `local` (dossier synchronisé par Drive pour ordinateur) ou `gdrive` (API) |
+| `ARCHIVE_PATH` | dossier racine des archives, par exemple `G:\Mon Drive\Autorisations` |
+| `GOOGLE_DRIVE_SERVICE_ACCOUNT`, `GOOGLE_DRIVE_FOLDER_ID` | fichier JSON du compte de service et dossier partagé (mode `gdrive`) |
+| `DOCUMENT_ENGINE` | `blade` (défaut) ou `word` (nécessite LibreOffice) |
+| `LIBREOFFICE_PATH`, `MYSQLDUMP_PATH` | chemins des outils |
+| `PUBLIC_VERIFY_ENABLED` | page publique de vérification par code QR |
+| `INBOX_SCAN_MINUTES` | fréquence de lecture de la boîte de dépôt |
+
+## Modes de déploiement
+
+- **A, poste isolé** : tout sur le poste, archives dans le dossier Drive synchronisé.
+- **B, serveur** : même code sur un serveur du réseau (IP fixe, serveur web pointant sur `public/`, `APP_DEBUG=false`).
+- **C, central** : instance qui consolide les dossiers Drive des postes (Statistiques → Consolidation multi-postes). L'import est idempotent par UUID.
+
+## Restauration d'une sauvegarde
+
+```sh
+mysql -u root -p autorisation_drf < drf-AAAAMMJJ-HHMMSS.sql
+```
+
+Testez la restauration sur une base à part, puis consignez le test dans Administration → Sauvegardes et état du système.
+
+## Reprise de l'historique
+
+1. Sauvegardez le Drive.
+2. Copiez les anciens documents dans un sous-dossier de l'archive (par exemple `ANCIENS`).
+3. Reprise → Nouveau lot : inventaire, pilote sur un échantillon, puis analyse complète.
+4. Vérification des documents, rapport de migration, clôture.
+
+Les originaux ne sont jamais modifiés ; une copie intacte est placée dans `_HISTORIQUE_ORIGINAUX`.
+
+## Tests
+
+Créez la base `autorisation_drf_test`, puis :
+
+```sh
+php artisan test
+```
+
+## Avant la mise en service
+
+- Remplacer les textes réglementaires des gabarits (paragraphes N.B., obligations, articles) par les textes officiels.
+- Saisir les signataires, les opérateurs et les coordonnées de la direction.
+- Passer `APP_ENV=production`, `APP_DEBUG=false`.
+- Comparer une impression d'essai de chaque type avec le document papier actuel.

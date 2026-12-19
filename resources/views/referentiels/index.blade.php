@@ -4,7 +4,7 @@
 @section('fil', $def['cle'] === 'utilisateurs' ? 'Administration' : 'Référentiels')
 @section('actions')
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#saisie" data-action="{{ route('referentiels.store', $def['cle']) }}"
-            data-titre="Nouveau" data-modal-valeurs='{"actif":true}'><i class="fas fa-plus"></i> Nouveau</button>
+            data-titre="Nouveau" data-modal-valeurs="{{ json_encode(['actif' => true, 'validite_jours' => (int) \App\Models\Parametre::valeur('validite_jours_defaut', 7)]) }}"><i class="fas fa-plus"></i> Nouveau</button>
 @endsection
 @section('contenu')
     <x-filtres>

@@ -82,7 +82,7 @@ class DepotController extends Controller
         $r->validate(['motif' => ['required', 'string', 'max:500']]);
         $this->service->rejeter($document, $r->input('motif'), $r->user());
 
-        return $this->ok('Document rejeté.');
+        return $this->ok('Document rejeté.', [], route('depot.index'));
     }
 
     public function doublon(DocumentEntrant $document)
@@ -90,6 +90,6 @@ class DepotController extends Controller
         $this->authorize('depot.traiter');
         $this->service->rejeter($document, 'Doublon', auth()->user(), StatutEntrant::Doublon);
 
-        return $this->ok('Document marqué doublon.');
+        return $this->ok('Document marqué doublon.', [], route('depot.index'));
     }
 }
