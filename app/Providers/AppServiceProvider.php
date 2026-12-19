@@ -6,8 +6,10 @@ use App\Models;
 use App\Policies\{DossierPolicy, SourcePolicy};
 use Illuminate\Auth\Events\{Failed, Login, Logout};
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Pagination\Paginator;
-use Illuminate\Support\Facades\{Blade, Event, Gate};
+use League\Flysystem\Filesystem;
+use Illuminate\Support\Facades\{Blade, Event, Gate, Storage};
 use Illuminate\Support\ServiceProvider;
 use App\Services\AuditService;
 
@@ -24,6 +26,17 @@ class AppServiceProvider extends ServiceProvider
             'destinataire_copie' => Models\DestinataireCopie::class, 'produit' => Models\Produit::class,
             'itineraire' => Models\Itineraire::class, 'essence' => Models\Essence::class, 'lot_import' => Models\LotImport::class,
         ]);
+
+        // Mode API : archive directement dans Google Drive avec un compte de service
+        Storage::extend('gdrive', function ($app, array $config) {
+            $client = new \Google\Client;
+            $client->setAuthConfig($config['service_account']);
+            $client->addScope(\Google\Service\Drive::DRIVE);
+            $adapter = new \Masbug\Flysystem\GoogleDriveAdapter(new \Google\Service\Drive($client), $config['root'],
+                ['sharedFolderId' => $config['folder_id']]);
+
+            return new FilesystemAdapter(new Filesystem($adapter, $config), $adapter, $config);
+        });
 
         Gate::policy(Models\Transport::class, DossierPolicy::class);
         Gate::policy(Models\AutorisationCoupe::class, DossierPolicy::class);
