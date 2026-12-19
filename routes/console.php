@@ -31,6 +31,11 @@ Artisan::command('drf:consolider', function (ConsolidationService $consolidation
     }
 })->purpose('Consolide les dossiers des postes');
 
+Artisan::command('drf:sauvegarder', function (\App\Services\SauvegardeService $sauvegardes) {
+    $this->info($sauvegardes->lancer());
+})->purpose('Sauvegarde la base vers le Drive');
+
+Schedule::command('drf:sauvegarder')->dailyAt('12:30');
 Schedule::command('drf:depot')->cron('*/'.max(1, min(59, (int) config('drf.inbox_scan_minutes'))).' * * * *')->withoutOverlapping();
 Schedule::command('drf:archiver')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('drf:rapprocher')->dailyAt('12:00');

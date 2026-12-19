@@ -27,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
             'itineraire' => Models\Itineraire::class, 'essence' => Models\Essence::class, 'lot_import' => Models\LotImport::class,
         ]);
 
+        $this->appliquerParametres();
+
         // Mode API : archive directement dans Google Drive avec un compte de service
         Storage::extend('gdrive', function ($app, array $config) {
             $client = new \Google\Client;
@@ -53,5 +55,23 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Logout::class, fn (Logout $e) => $e->user && AuditService::noter('deconnexion', $e->user, userId: $e->user->id));
         Event::listen(Failed::class, fn (Failed $e) => AuditService::noter('echec_connexion', $e->user, null,
             ['email' => $e->credentials['email'] ?? null]));
+    }
+
+    private function appliquerParametres(): void
+    {
+        try {
+            foreach (['poste_code', 'mode', 'archive_driver', 'inbox_scan_minutes'] as $cle) {
+                if (filled($valeur = Models\Parametre::valeur($cle))) {
+                    config(["drf.$cle" => $cle === 'inbox_scan_minutes' ? (int) $valeur : $valeur]);
+                }
+            }
+            if (Models\Parametre::valeur('archive_driver') === 'gdrive') {
+                config(['filesystems.disks.archive' => ['driver' => 'gdrive', 'root' => 'Autorisations', 'throw' => true] + config('drf.gdrive')]);
+            } elseif (filled($racine = Models\Parametre::valeur('archive_racine'))) {
+                config(['filesystems.disks.archive' => ['driver' => 'local', 'root' => $racine, 'throw' => true]]);
+            }
+        } catch (\Throwable) {
+            // Base absente (installation) : les valeurs du fichier .env s'appliquent
+        }
     }
 }
