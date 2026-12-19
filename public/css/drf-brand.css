@@ -2,7 +2,8 @@
    DRF Gestion — charte graphique (logo A « Arbre-sceau »)
    Police : Manrope · Couleurs alignées sur le drapeau togolais
    ========================================================================== */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@font-face { font-family: 'Manrope'; src: url('../fonts/manrope/Manrope-Regular.ttf') format('truetype'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: 'Manrope'; src: url('../fonts/manrope/Manrope-Bold.ttf') format('truetype'); font-weight: 600 800; font-display: swap; }
 
 :root {
   --drf-green:      #006A4E;

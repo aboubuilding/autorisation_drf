@@ -30,6 +30,20 @@ return [
 
     'disks' => [
 
+        // Archive officielle : dossier local synchronisé par Drive pour ordinateur, ou API Drive.
+        'archive' => env('ARCHIVE_DRIVER', 'local') === 'gdrive' ? [
+            'driver' => 'gdrive',
+            'service_account' => env('GOOGLE_DRIVE_SERVICE_ACCOUNT'),
+            'folder_id' => env('GOOGLE_DRIVE_FOLDER_ID'),
+            'root' => env('ARCHIVE_PATH') ?: 'Autorisations',
+            'throw' => true,
+        ] : [
+            'driver' => 'local',
+            'root' => env('ARCHIVE_PATH') ?: storage_path('app/drf-archive/Autorisations'),
+            'throw' => true,
+        ],
+
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),

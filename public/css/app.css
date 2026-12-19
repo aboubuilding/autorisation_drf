@@ -1,0 +1,17 @@
+/* Compléments propres à l'application : couleurs uniquement via les variables --drf-*. */
+[data-liste].chargement { opacity: .55; pointer-events: none; }
+.jauge { height: 10px; background: var(--drf-mint); border-radius: var(--drf-radius-sm); overflow: hidden; }
+.jauge > span { display: block; height: 100%; background: var(--drf-green); }
+.jauge.alerte > span { background: var(--drf-warning); }
+.apercu { width: 100%; height: 75vh; border: 1px solid var(--drf-border); border-radius: var(--drf-radius); background: var(--drf-surface); }
+.etape-panneau { display: none; }
+.etape-panneau.active { display: block; }
+.deux-volets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 991.98px) { .deux-volets { grid-template-columns: 1fr; } }
+.document-lu { max-height: 75vh; overflow: auto; white-space: pre-wrap; padding: 16px; background: var(--drf-surface); border: 1px solid var(--drf-border); border-radius: var(--drf-radius); }
+.document-lu mark { background: var(--drf-yellow-bg); }
+.ligne-ordonnable { cursor: grab; }
+.drf-indicateur { display: flex; gap: 12px; align-items: flex-start; }
+.chaine { list-style: none; padding-left: 0; border-left: 3px solid var(--drf-green-border); }
+.chaine li { padding: 4px 0 4px 14px; }
+html[data-theme="dark"] .jauge { background: var(--drf-dark-border); }
