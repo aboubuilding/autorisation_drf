@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Icône DRF Gestion">
+  <title>DRF Gestion</title>
+  <rect x="0" y="0" width="120" height="120" rx="26" fill="#006A4E"/>
+  <circle cx="60" cy="42" r="22" fill="#5DBB7E"/>
+  <circle cx="42" cy="55" r="17" fill="#5DBB7E"/>
+  <circle cx="78" cy="55" r="17" fill="#5DBB7E"/>
+  <circle cx="60" cy="60" r="16" fill="#5DBB7E"/>
+  <path d="M60 98 V60" fill="none" stroke="#FFCE00" stroke-width="10" stroke-linecap="round"/>
+  <rect x="34" y="96" width="52" height="7" rx="3.5" fill="#FFCE00"/>
+</svg>

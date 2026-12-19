@@ -1,0 +1,323 @@
+/* ==========================================================================
+   DRF Gestion — charte graphique (logo A « Arbre-sceau »)
+   Police : Manrope · Couleurs alignées sur le drapeau togolais
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --drf-green:      #006A4E;
+  --drf-green-dark: #004D38;
+  --drf-leaf:       #5DBB7E;
+  --drf-mint:       #E8F2EC;
+  --drf-yellow:     #FFCE00;  /* accent : jamais de texte jaune sur fond blanc */
+  --drf-red:        #D21034;
+  --drf-ink:        #17241D;
+  --drf-ink-soft:   #3E4C44;
+  --drf-bg:         #F4F6F2;
+  --drf-surface:    #FFFFFF;
+  --drf-border:     #D8E2DA;
+  --drf-success:    #1F7A4D;
+  --drf-warning:    #B7791F;
+
+  --drf-radius-sm: 8px;
+  --drf-radius:    12px;
+  --drf-radius-lg: 16px;
+  --drf-font: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+body {
+  font-family: var(--drf-font);
+  color: var(--drf-ink);
+  background: var(--drf-bg);
+}
+
+.drf-num, .table td.num { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ---------- Logo ---------- */
+.drf-logo { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+.drf-logo__text { display: flex; flex-direction: column; line-height: 1.1; }
+.drf-logo__name { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; color: var(--drf-ink); }
+.drf-logo__name strong { font-weight: 800; }
+.drf-logo__sub { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--drf-ink-soft); }
+.drf-logo--on-dark .drf-logo__name { color: #FFFFFF; }
+.drf-logo--on-dark .drf-logo__sub { color: var(--drf-yellow); }
+
+/* ---------- Bandeau institutionnel (application) ---------- */
+.drf-bandeau {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px 24px; padding: 14px 32px;
+  background: var(--drf-green); color: #FFFFFF;
+}
+.drf-bandeau__inst { display: flex; align-items: center; gap: 16px; }
+.drf-bandeau__armoiries { height: 56px; width: auto; display: block; }
+.drf-bandeau__armoiries--vide { width: 56px; border: 2px dashed rgba(255,255,255,.55); border-radius: 8px; }
+.drf-bandeau__textes { display: flex; flex-direction: column; gap: 2px; }
+.drf-bandeau__rep { font-size: 13px; font-weight: 700; letter-spacing: 0.12em; }
+.drf-bandeau__min { font-size: 13px; color: rgba(255,255,255,.88); }
+
+/* ---------- Page de connexion ---------- */
+.drf-login { min-height: 100vh; display: flex; flex-direction: column; background: var(--drf-bg); }
+.drf-login__main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px 16px; }
+.drf-login__card {
+  width: 100%; max-width: 440px; box-sizing: border-box; padding: 36px 32px;
+  background: var(--drf-surface); border: 1px solid var(--drf-border); border-radius: var(--drf-radius-lg);
+}
+.drf-login__brand { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; margin-bottom: 28px; }
+.drf-login__title { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
+.drf-login__title strong { font-weight: 800; color: var(--drf-green); }
+.drf-login__sub { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--drf-ink-soft); }
+
+.drf-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.drf-field label { font-size: 14px; font-weight: 600; }
+.drf-input {
+  height: 44px; padding: 0 14px; box-sizing: border-box;
+  font: inherit; font-size: 15px; color: var(--drf-ink);
+  background: #FFFFFF; border: 1px solid var(--drf-border); border-radius: var(--drf-radius-sm);
+}
+.drf-input:focus { outline: none; border-color: var(--drf-green); box-shadow: 0 0 0 2px var(--drf-green); }
+.drf-error { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--drf-red); }
+
+.drf-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 44px; padding: 0 20px; font: inherit; font-weight: 700; font-size: 15px;
+  border-radius: var(--drf-radius-sm); border: 1px solid transparent; cursor: pointer;
+}
+.drf-btn--primary { background: var(--drf-green); color: #FFFFFF; }
+.drf-btn--primary:hover { background: var(--drf-green-dark); }
+.drf-btn--primary:focus-visible { outline: 3px solid var(--drf-yellow); outline-offset: 2px; }
+.drf-btn--block { width: 100%; }
+
+.drf-login__footer { text-align: center; font-size: 13px; color: var(--drf-ink-soft); padding: 0 16px 20px; }
+.drf-flag-rule { display: flex; height: 6px; margin-bottom: 14px; }
+.drf-flag-rule span { flex: 1; background: var(--drf-green); }
+.drf-flag-rule span:nth-child(even) { background: var(--drf-yellow); }
+
+@media (max-width: 640px) {
+  .drf-bandeau { padding: 12px 16px; }
+  .drf-bandeau__armoiries { height: 40px; }
+  .drf-bandeau__armoiries--vide { width: 40px; }
+  .drf-login__card { padding: 28px 20px; }
+}
+
+/* ==========================================================================
+   Compléments — intégration à l'application (Bootstrap 5, thème, focus)
+   Toutes les couleurs restent dérivées des variables --drf-* ci-dessus.
+   ========================================================================== */
+:root {
+  /* Composantes RVB (transparences Bootstrap : rgba(var(--…-rgb), α)) */
+  --drf-green-rgb:      0, 106, 78;
+  --drf-green-dark-rgb: 0, 77, 56;
+  --drf-leaf-rgb:       93, 187, 126;
+  --drf-yellow-rgb:     255, 206, 0;
+  --drf-red-rgb:        210, 16, 52;
+  --drf-ink-rgb:        23, 36, 29;
+  --drf-ink-soft-rgb:   62, 76, 68;
+  --drf-success-rgb:    31, 122, 77;
+  --drf-warning-rgb:    183, 121, 31;
+
+  /* Teintes dérivées (fonds légers des statuts, textes sur fond clair) */
+  --drf-red-bg:        color-mix(in srgb, var(--drf-red) 8%, var(--drf-surface));
+  --drf-red-border:    color-mix(in srgb, var(--drf-red) 30%, var(--drf-surface));
+  --drf-red-text:      color-mix(in srgb, var(--drf-red) 80%, var(--drf-ink));
+  --drf-yellow-bg:     color-mix(in srgb, var(--drf-yellow) 16%, var(--drf-surface));
+  --drf-yellow-border: color-mix(in srgb, var(--drf-yellow) 55%, var(--drf-surface));
+  --drf-warning-text:  color-mix(in srgb, var(--drf-warning) 75%, var(--drf-ink));
+  --drf-green-border:  color-mix(in srgb, var(--drf-green) 28%, var(--drf-surface));
+  --drf-leaf-bg:       color-mix(in srgb, var(--drf-leaf) 14%, var(--drf-surface));
+  --drf-surface-rgb:   255, 255, 255;
+
+  /* Mode sombre de l'application (la charte n'en définit pas) : tons dérivés du vert profond */
+  --drf-dark-bg:      color-mix(in srgb, var(--drf-green-dark) 22%, var(--drf-ink));
+  --drf-dark-surface: color-mix(in srgb, var(--drf-green-dark) 45%, var(--drf-ink));
+  --drf-dark-border:  color-mix(in srgb, var(--drf-green-dark) 75%, var(--drf-ink-soft));
+  --drf-dark-text:    var(--drf-mint);
+  --drf-dark-muted:   color-mix(in srgb, var(--drf-mint) 72%, var(--drf-ink-soft));
+  --drf-shadow:        0 1px 3px rgba(var(--drf-ink-rgb), .06);
+  --drf-shadow-lg:     0 10px 30px rgba(var(--drf-ink-rgb), .14);
+
+  /* Palette Bootstrap reliée à la charte */
+  --bs-primary: var(--drf-green);        --bs-primary-rgb: var(--drf-green-rgb);
+  --bs-secondary: var(--drf-ink-soft);   --bs-secondary-rgb: var(--drf-ink-soft-rgb);
+  --bs-success: var(--drf-success);      --bs-success-rgb: var(--drf-success-rgb);
+  --bs-info: var(--drf-leaf);            --bs-info-rgb: var(--drf-leaf-rgb);
+  --bs-warning: var(--drf-yellow);       --bs-warning-rgb: var(--drf-yellow-rgb);
+  --bs-danger: var(--drf-red);           --bs-danger-rgb: var(--drf-red-rgb);
+  --bs-dark: var(--drf-ink);             --bs-dark-rgb: var(--drf-ink-rgb);
+
+  --bs-primary-text-emphasis: var(--drf-green-dark);   --bs-primary-bg-subtle: var(--drf-mint);      --bs-primary-border-subtle: var(--drf-green-border);
+  --bs-success-text-emphasis: var(--drf-green-dark);   --bs-success-bg-subtle: var(--drf-mint);      --bs-success-border-subtle: var(--drf-green-border);
+  --bs-info-text-emphasis: var(--drf-green-dark);      --bs-info-bg-subtle: var(--drf-leaf-bg);      --bs-info-border-subtle: var(--drf-green-border);
+  --bs-warning-text-emphasis: var(--drf-warning-text); --bs-warning-bg-subtle: var(--drf-yellow-bg); --bs-warning-border-subtle: var(--drf-yellow-border);
+  --bs-danger-text-emphasis: var(--drf-red-text);      --bs-danger-bg-subtle: var(--drf-red-bg);     --bs-danger-border-subtle: var(--drf-red-border);
+  --bs-secondary-text-emphasis: var(--drf-ink-soft);   --bs-secondary-bg-subtle: var(--drf-bg);      --bs-secondary-border-subtle: var(--drf-border);
+
+  --bs-body-font-family: var(--drf-font);
+  --bs-body-color: var(--drf-ink);       --bs-body-color-rgb: var(--drf-ink-rgb);
+  --bs-body-bg: var(--drf-surface);
+  --bs-emphasis-color: var(--drf-ink);
+  --bs-secondary-color: var(--drf-ink-soft);
+  --bs-tertiary-bg: var(--drf-mint);
+  --bs-border-color: var(--drf-border);
+  --bs-link-color: var(--drf-green);     --bs-link-color-rgb: var(--drf-green-rgb);
+  --bs-link-hover-color: var(--drf-green-dark); --bs-link-hover-color-rgb: var(--drf-green-dark-rgb);
+  --bs-focus-ring-color: rgba(var(--drf-green-rgb), .35);
+  --bs-border-radius: var(--drf-radius-sm);
+  --bs-border-radius-lg: var(--drf-radius);
+}
+
+/* Boutons Bootstrap : variantes recolorées (Bootstrap pose ses variables sur la classe elle-même) */
+.btn-primary, .btn-success {
+  --bs-btn-color: var(--drf-surface); --bs-btn-bg: var(--drf-green); --bs-btn-border-color: var(--drf-green);
+  --bs-btn-hover-color: var(--drf-surface); --bs-btn-hover-bg: var(--drf-green-dark); --bs-btn-hover-border-color: var(--drf-green-dark);
+  --bs-btn-active-color: var(--drf-surface); --bs-btn-active-bg: var(--drf-green-dark); --bs-btn-active-border-color: var(--drf-green-dark);
+  --bs-btn-disabled-color: var(--drf-surface); --bs-btn-disabled-bg: var(--drf-green); --bs-btn-disabled-border-color: var(--drf-green);
+  --bs-btn-focus-shadow-rgb: var(--drf-green-rgb);
+}
+.btn-danger {
+  --bs-btn-color: var(--drf-surface); --bs-btn-bg: var(--drf-red); --bs-btn-border-color: var(--drf-red);
+  --bs-btn-hover-color: var(--drf-surface); --bs-btn-hover-bg: var(--drf-red-text); --bs-btn-hover-border-color: var(--drf-red-text);
+  --bs-btn-active-bg: var(--drf-red-text); --bs-btn-active-border-color: var(--drf-red-text); --bs-btn-focus-shadow-rgb: var(--drf-red-rgb);
+}
+.btn-warning {
+  --bs-btn-color: var(--drf-ink); --bs-btn-bg: var(--drf-yellow); --bs-btn-border-color: var(--drf-yellow);
+  --bs-btn-hover-color: var(--drf-ink); --bs-btn-hover-bg: var(--drf-yellow-border); --bs-btn-hover-border-color: var(--drf-yellow-border);
+  --bs-btn-active-color: var(--drf-ink); --bs-btn-active-bg: var(--drf-yellow); --bs-btn-focus-shadow-rgb: var(--drf-yellow-rgb);
+}
+.btn-outline-primary, .btn-outline-success {
+  --bs-btn-color: var(--drf-green); --bs-btn-border-color: var(--drf-green); --bs-btn-bg: var(--drf-surface);
+  --bs-btn-hover-color: var(--drf-surface); --bs-btn-hover-bg: var(--drf-green); --bs-btn-hover-border-color: var(--drf-green);
+  --bs-btn-active-color: var(--drf-surface); --bs-btn-active-bg: var(--drf-green-dark); --bs-btn-active-border-color: var(--drf-green-dark);
+  --bs-btn-focus-shadow-rgb: var(--drf-green-rgb);
+}
+.btn-outline-secondary {
+  --bs-btn-color: var(--drf-ink-soft); --bs-btn-border-color: var(--drf-border);
+  --bs-btn-hover-color: var(--drf-green-dark); --bs-btn-hover-bg: var(--drf-mint); --bs-btn-hover-border-color: var(--drf-green-border);
+  --bs-btn-active-color: var(--drf-surface); --bs-btn-active-bg: var(--drf-ink-soft); --bs-btn-active-border-color: var(--drf-ink-soft);
+}
+.btn-outline-danger {
+  --bs-btn-color: var(--drf-red); --bs-btn-border-color: var(--drf-red);
+  --bs-btn-hover-color: var(--drf-surface); --bs-btn-hover-bg: var(--drf-red); --bs-btn-hover-border-color: var(--drf-red);
+  --bs-btn-active-color: var(--drf-surface); --bs-btn-active-bg: var(--drf-red-text); --bs-btn-active-border-color: var(--drf-red-text);
+}
+/* Jamais de texte jaune sur fond blanc : l'ambre remplace le jaune pour les textes et les contours */
+.btn-outline-warning {
+  --bs-btn-color: var(--drf-warning-text); --bs-btn-border-color: var(--drf-warning);
+  --bs-btn-hover-color: var(--drf-ink); --bs-btn-hover-bg: var(--drf-yellow); --bs-btn-hover-border-color: var(--drf-yellow);
+  --bs-btn-active-color: var(--drf-ink); --bs-btn-active-bg: var(--drf-yellow); --bs-btn-active-border-color: var(--drf-yellow);
+}
+.btn-outline-info {
+  --bs-btn-color: var(--drf-green-dark); --bs-btn-border-color: var(--drf-leaf);
+  --bs-btn-hover-color: var(--drf-ink); --bs-btn-hover-bg: var(--drf-leaf); --bs-btn-hover-border-color: var(--drf-leaf);
+}
+.text-warning { color: var(--drf-warning-text) !important; }
+.text-info { color: var(--drf-green-dark) !important; }
+.bg-warning, .bg-info, .text-bg-warning, .text-bg-info { color: var(--drf-ink); }
+.badge.bg-warning, .badge.bg-info { color: var(--drf-ink) !important; }
+
+/* Focus clavier toujours visible ; contour jaune sur les éléments verts */
+:focus-visible { outline: 2px solid var(--drf-green); outline-offset: 2px; }
+.btn-primary:focus-visible, .btn-success:focus-visible, .drf-sur-vert :focus-visible { outline: 3px solid var(--drf-yellow); outline-offset: 2px; box-shadow: none; }
+
+/* ---------- Pages invitées (connexion) : compléments ---------- */
+body { margin: 0; }
+.drf-lien { color: var(--drf-green); font-weight: 600; text-decoration: none; }
+.drf-lien:hover { color: var(--drf-green-dark); text-decoration: underline; }
+.drf-lien-retour { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; font-size: 13px; font-weight: 600; color: var(--drf-ink-soft); text-decoration: none; }
+.drf-lien-retour:hover { color: var(--drf-green); text-decoration: underline; }
+
+.drf-btn--secondary { background: var(--drf-surface); color: var(--drf-green); border-color: var(--drf-green); }
+.drf-btn--secondary:hover { background: var(--drf-mint); }
+.drf-btn:disabled { opacity: .75; cursor: progress; }
+
+.drf-input.is-invalid { border-color: var(--drf-red); }
+.drf-input.is-invalid:focus { box-shadow: 0 0 0 2px var(--drf-red); }
+.drf-input-mdp { position: relative; }
+.drf-input-mdp .drf-input { width: 100%; padding-right: 48px; }
+.drf-input-mdp__bouton { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center;
+  background: none; border: 0; border-radius: var(--drf-radius-sm); color: var(--drf-ink-soft); cursor: pointer; }
+.drf-input-mdp__bouton:hover { color: var(--drf-green); }
+
+.drf-login__options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 20px; font-size: 14px; }
+.drf-case { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.drf-case input { width: 18px; height: 18px; accent-color: var(--drf-green); }
+.drf-login__note { margin: 20px 0 0; text-align: center; font-size: 12px; color: var(--drf-ink-soft); }
+
+.drf-alerte { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 16px; font-size: 14px;
+  border: 1px solid; border-radius: var(--drf-radius-sm); }
+.drf-alerte--erreur { background: var(--drf-red-bg); border-color: var(--drf-red-border); color: var(--drf-red-text); }
+.drf-alerte--succes { background: var(--drf-mint); border-color: var(--drf-green-border); color: var(--drf-green-dark); }
+.drf-alerte i { margin-top: 2px; }
+
+.drf-modale { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(var(--drf-ink-rgb), .55); }
+.drf-modale[hidden] { display: none; }
+.drf-modale__boite { width: 100%; max-width: 420px; padding: 24px; background: var(--drf-surface); border-radius: var(--drf-radius-lg); box-shadow: var(--drf-shadow-lg); }
+.drf-modale__tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.drf-modale__tete h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--drf-green-dark); }
+.drf-modale__fermer { width: 36px; height: 36px; border: 0; border-radius: var(--drf-radius-sm); background: none; font-size: 24px; line-height: 1; color: var(--drf-ink-soft); cursor: pointer; }
+.drf-modale__fermer:hover { background: var(--drf-mint); }
+.drf-modale p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--drf-ink); }
+.drf-modale__pied { display: flex; justify-content: flex-end; margin-top: 20px; }
+
+/* Bandeau sur mobile : deux lignes, textes réduits */
+@media (max-width: 640px) {
+  .drf-bandeau { justify-content: center; text-align: left; }
+  .drf-bandeau .drf-logo__name { font-size: 18px; }
+  .drf-bandeau .drf-logo__sub { font-size: 10px; }
+}
+
+/* ---------- Connexion à deux panneaux : gauche institutionnel (vert), droite formulaire ---------- */
+.drf-login--deux-panneaux { flex-direction: row; }
+.drf-login__panneau {
+  position: relative; flex: 0 0 46%; max-width: 640px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px;
+  padding: 40px 48px 24px; color: var(--drf-surface); overflow: hidden;
+  background: linear-gradient(160deg, var(--drf-green) 0%, var(--drf-green-dark) 100%);
+}
+/* Motif discret : grand sceau en filigrane */
+.drf-login__panneau::after {
+  content: ''; position: absolute; right: -120px; bottom: -120px; width: 420px; height: 420px; border-radius: 50%;
+  border: 40px solid rgba(var(--drf-surface-rgb), .05); pointer-events: none;
+}
+.drf-login__institution { display: flex; align-items: center; gap: 16px; position: relative; z-index: 1; }
+.drf-login__armoiries { height: 60px; width: auto; display: block; }
+.drf-login__institution span { display: block; }
+.drf-login__republique { font-size: 13px; font-weight: 700; letter-spacing: .12em; }
+.drf-login__devise { font-size: 12px; font-style: italic; color: rgba(var(--drf-surface-rgb), .85); }
+.drf-login__ministere { font-size: 13px; color: rgba(var(--drf-surface-rgb), .9); margin-top: 2px; }
+
+.drf-login__presentation { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.drf-login__marque { margin: 6px 0 0; font-size: 40px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; color: var(--drf-surface); }
+.drf-login__marque strong { font-weight: 800; }
+.drf-login__direction { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--drf-yellow); }
+.drf-login__texte { margin: 8px 0 0; max-width: 460px; font-size: 15px; line-height: 1.6; color: rgba(var(--drf-surface-rgb), .9); }
+.drf-login__modules { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; max-width: 480px; }
+.drf-login__modules li { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
+.drf-login__modules i { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--drf-radius-sm);
+  background: rgba(var(--drf-surface-rgb), .12); color: var(--drf-yellow); font-size: 13px; }
+
+.drf-login__panneau-pied { position: relative; z-index: 1; font-size: 12px; color: rgba(var(--drf-surface-rgb), .8); }
+.drf-login__panneau-pied .drf-flag-rule { margin-bottom: 12px; max-width: 220px; }
+
+.drf-login--deux-panneaux .drf-login__main { flex: 1; background: var(--drf-bg); }
+.drf-login--deux-panneaux .drf-login__card { padding: 32px; }
+.drf-login__surtitre { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--drf-green); }
+.drf-login__titre-form { margin: 4px 0 6px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; color: var(--drf-ink); }
+.drf-login__intro { margin: 0 0 24px; font-size: 14px; color: var(--drf-ink-soft); }
+
+/* Tablette et mobile : panneaux empilés, panneau gauche réduit à l'identité */
+@media (max-width: 900px) {
+  .drf-login--deux-panneaux { flex-direction: column; }
+  .drf-login__panneau { flex: none; max-width: none; padding: 20px 20px 24px; gap: 20px; }
+  .drf-login__panneau::after { display: none; }
+  .drf-login__presentation { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+  .drf-login__presentation .drf-logo, .drf-login__presentation > img { width: 56px; height: 56px; }
+  .drf-login__marque { font-size: 28px; margin: 0; }
+  .drf-login__direction { flex-basis: 100%; }
+  .drf-login__texte, .drf-login__modules, .drf-login__panneau-pied { display: none; }
+  .drf-login--deux-panneaux .drf-login__main { padding: 24px 16px 40px; }
+}
+@media (max-width: 640px) {
+  .drf-login__armoiries { height: 40px; }
+  .drf-login--deux-panneaux .drf-login__card { padding: 24px 20px; }
+}
+.drf-login__panneau .drf-flag-rule span { background: rgba(var(--drf-surface-rgb), .35); }
+.drf-login__panneau .drf-flag-rule span:nth-child(even) { background: var(--drf-yellow); }
