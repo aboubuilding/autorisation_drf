@@ -14,6 +14,7 @@ Route::controller(RepriseController::class)->prefix('reprise')->name('reprise.')
     Route::get('/lots/{lot}', 'show')->name('show');
     Route::get('/lots/{lot}/export', 'exporter')->name('exporter');
     Route::post('/lots/{lot}/analyser', 'analyser')->name('analyser');
+    Route::post('/lots/{lot}/decision', 'decider')->name('decision');
     Route::post('/lots/{lot}/annuler', 'annuler')->name('annuler');
     Route::get('/documents/{element}', 'element')->name('element');
     Route::get('/documents/{element}/fichier', 'document')->name('document');

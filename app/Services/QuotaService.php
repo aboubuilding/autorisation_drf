@@ -12,7 +12,9 @@ class QuotaService
 {
     /**
      * Situation par produit : [produit_id => [produit, total, deja, restant]].
-     * Seuls les transports validés comptent ; $avant limite aux validations antérieures (RG06).
+     *  - deja : déjà transporté avant l'application (quantité antérieure) + autorisations établies et non invalidées ;
+     *  - restant : disponible pour de nouvelles autorisations (quota − déjà).
+     * Une autorisation annulée ou invalidée rend ses quantités au quota. $avant limite aux établissements antérieurs (RG06).
      */
     public function situation(AutorisationSource $source, ?int $excluTransport = null, $avant = null): Collection
     {
@@ -20,12 +22,13 @@ class QuotaService
             ->join('transports as t', 't.id', '=', 'lt.transport_id')
             ->where('t.autorisation_importation_id', $source->id)
             ->whereIn('t.statut', StatutDossier::emis())->whereNull('t.deleted_at')
+            ->where(fn ($q) => $q->whereNull('t.dossier_valide')->orWhere('t.dossier_valide', true))
             ->when($excluTransport, fn ($q) => $q->where('t.id', '!=', $excluTransport))
             ->when($avant, fn ($q) => $q->where('t.valide_le', '<', $avant))
             ->groupBy('lt.produit_id')->selectRaw('lt.produit_id, SUM(lt.quantite) as q')->pluck('q', 'produit_id');
 
         return $source->lignes()->with('produit')->get()->sortBy('produit.ordre_detail')->mapWithKeys(function ($l) use ($deja) {
-            $d = (int) ($deja[$l->produit_id] ?? 0);
+            $d = (int) $l->quantite_anterieure + (int) ($deja[$l->produit_id] ?? 0);
 
             return [$l->produit_id => ['produit' => $l->produit, 'total' => (int) $l->quantite_autorisee,
                 'deja' => $d, 'restant' => (int) $l->quantite_autorisee - $d]];

@@ -29,7 +29,7 @@ class PagesTest extends TestCase
             'operateur' => [\App\Models\Operateur::value('id')],
         ];
         $echecs = [];
-        foreach (User::all() as $user) {
+        foreach (User::with('roles')->get() as $user) {
             $vues = 0;
             foreach (Route::getRoutes() as $route) {
                 if (! in_array('GET', $route->methods()) || ! in_array('auth', $route->gatherMiddleware())) {
@@ -55,5 +55,17 @@ class PagesTest extends TestCase
             $this->assertGreaterThan(5, $vues, $user->roleCode());
         }
         $this->assertSame([], array_slice($echecs, 0, 12));
+    }
+
+    public function test_un_menu_par_type_avec_saisie_preselectionnee(): void
+    {
+        $this->seed(DemoSeeder::class);
+        $agent = \App\Models\User::where('email', 'agent.saisie@drf.test')->first();
+        $type = \App\Models\TypeAutorisation::where('code', 'TRANSPORT_BILLES_TECK')->first();
+        $agent->types()->sync(\App\Models\TypeAutorisation::pluck('id'));
+        $url = route('transports.create', ['type' => $type->id]);
+
+        $this->actingAs($agent->fresh())->get('/')->assertOk()->assertSee('Billes de teck')->assertSee($url, false);
+        $this->get($url)->assertOk()->assertSeeInOrder(['value="'.$type->id.'" selected', $type->libelle], false);
     }
 }

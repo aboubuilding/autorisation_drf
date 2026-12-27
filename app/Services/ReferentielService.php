@@ -73,7 +73,7 @@ class ReferentielService
                     'type' => $c['type'] ?? 'text', 'requis' => ! empty($c['requis'])])->values()->all();
 
             $champs = collect($data)->only(['code', 'libelle', 'famille', 'suffixe_numero', 'serie_numero', 'longueur_numero',
-                'validite_jours', 'niveaux_validation', 'classement', 'poste_id'])->all() + ['schema_champs' => $schema];
+                'validite_jours', 'classement', 'poste_id'])->all() + ['schema_champs' => $schema];
             $champs['remise_zero_annuelle'] = ! empty($data['remise_zero_annuelle']);
             $champs['suivi_quota'] = ($data['famille'] === 'transport') && ! empty($data['suivi_quota']);
             $champs['serie_numero'] = ($champs['serie_numero'] ?? null) ?: trim($data['suffixe_numero']);

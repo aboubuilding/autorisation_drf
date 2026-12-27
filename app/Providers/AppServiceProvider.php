@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models;
 use App\Policies\{DossierPolicy, SourcePolicy};
 use Illuminate\Auth\Events\{Failed, Login, Logout};
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Pagination\Paginator;
@@ -25,7 +26,16 @@ class AppServiceProvider extends ServiceProvider
             'signataire' => Models\Signataire::class, 'structure_suivi' => Models\StructureSuivi::class,
             'destinataire_copie' => Models\DestinataireCopie::class, 'produit' => Models\Produit::class,
             'itineraire' => Models\Itineraire::class, 'essence' => Models\Essence::class, 'lot_import' => Models\LotImport::class,
+            'transport_historique' => Models\TransportHistorique::class,
         ]);
+
+        // Requêtes N+1 : hors production, tout chargement paresseux d'une relation est signalé. Les tests échouent
+        // (l'oubli d'un with() est corrigé avant livraison) ; en développement, il est journalisé sans bloquer la page.
+        Model::preventLazyLoading(! $this->app->isProduction());
+        if (! $this->app->runningUnitTests()) {
+            Model::handleLazyLoadingViolationUsing(fn (Model $modele, string $relation) => \Illuminate\Support\Facades\Log::channel('n_plus_un')
+                ->warning('Chargement paresseux : '.$modele::class.'::'.$relation, ['url' => request()?->fullUrl()]));
+        }
 
         $this->appliquerParametres();
 
@@ -60,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
     private function appliquerParametres(): void
     {
         try {
+            Models\Parametre::viderCache(); // nouvelle application (requête, commande, test) : paramètres relus
             foreach (['poste_code', 'mode', 'archive_driver', 'inbox_scan_minutes'] as $cle) {
                 if (filled($valeur = Models\Parametre::valeur($cle))) {
                     config(["drf.$cle" => $cle === 'inbox_scan_minutes' ? (int) $valeur : $valeur]);

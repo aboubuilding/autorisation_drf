@@ -25,9 +25,12 @@ class AdministrationController extends Controller
             'depot_taille_max_mo' => ['Taille maximale d’un dépôt (Mo)', 'number', 'required|integer|min:1|max:100'],
             'archive_dossier_classement' => ['Sous-dossier par classement', 'select', 'required|in:0,1', ['0' => 'Non', '1' => 'Oui']],
             'archive_docx' => ['Déposer aussi le Word', 'select', 'required|in:0,1', ['0' => 'Non', '1' => 'Oui']],
+            'transports_historiques_racine' => ['Dossier DRF TRANSPORT des autorisations de transport (lu sans être modifié)', 'text', 'nullable|string|max:500'],
+            'coupes_surveillees_racine' => ['Dossier des coupes surveillé (nouveaux fichiers repris)', 'text', 'nullable|string|max:500'],
+            'surveillance_minutes' => ['Surveillance des dossiers (minutes)', 'number', 'nullable|integer|min:5|max:59'],
+            'surveillance_validation_auto' => ['Surveillance : nouveaux actes de coupe', 'select', 'nullable|in:0,1', ['0' => 'À vérifier par l’agent', '1' => 'Validés automatiquement']],
         ],
         'Règles' => [
-            'validation_chef' => ['Validation par le chef de division', 'select', 'required|in:0,1', ['0' => 'Non', '1' => 'Oui']],
             'validite_jours_defaut' => ['Validité par défaut (jours)', 'number', 'required|integer|min:1|max:3650'],
             'seuil_alerte_quota' => ['Seuil d’alerte de quota', 'number', 'required|integer|min:0'],
             'seuil_alerte_mode' => ['Unité du seuil', 'select', 'required|in:pourcentage,quantite', ['pourcentage' => 'Pourcentage', 'quantite' => 'Quantité']],
@@ -141,6 +144,12 @@ class AdministrationController extends Controller
         if (! empty($data['archive_racine']) && $data['archive_driver'] === 'local' && ! is_dir($data['archive_racine'])) {
             throw new RegleMetier('Le dossier racine n’existe pas sur ce poste.');
         }
+        if (! empty($data['transports_historiques_racine']) && ! is_dir($data['transports_historiques_racine'])) {
+            throw new RegleMetier('Le dossier DRF TRANSPORT n’existe pas sur ce poste.');
+        }
+        if (! empty($data['coupes_surveillees_racine']) && ! is_dir($data['coupes_surveillees_racine'])) {
+            throw new RegleMetier('Le dossier des coupes surveillé n’existe pas sur ce poste.');
+        }
         $avant = [];
         foreach ($data as $cle => $valeur) {
             $avant[$cle] = Parametre::valeur($cle);
@@ -223,7 +232,8 @@ class AdministrationController extends Controller
         return view('administration.systeme', [
             'sauvegardes' => $liste, 'erreur' => $erreur, 'libre' => (int) disk_free_space(storage_path()), 'total' => (int) disk_total_space(storage_path()),
             'taches' => ['Boîte de dépôt' => Parametre::valeur('tache.depot'), 'Relance de l’archivage' => Parametre::valeur('tache.archivage'),
-                'Rapprochement' => Parametre::valeur('tache.rapprochement'), 'Sauvegarde' => Parametre::valeur('tache.sauvegarde')],
+                'Rapprochement' => Parametre::valeur('tache.rapprochement'), 'Sauvegarde' => Parametre::valeur('tache.sauvegarde'),
+                'Surveillance des dossiers' => Parametre::valeur('tache.surveillance')],
             'attente' => collect([Transport::class, AutorisationCoupe::class])->sum(fn ($c) => $c::emis()->whereNull('chemin_archive')->where('source', 'application')->count()),
             'echecs' => DB::table('failed_jobs')->count(), 'test' => json_decode((string) Parametre::valeur('tache.test_restauration'), true),
         ]);

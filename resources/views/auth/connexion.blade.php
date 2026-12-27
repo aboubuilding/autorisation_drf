@@ -7,6 +7,7 @@
     <link rel="icon" href="{{ asset('images/brand/drf-icon.svg') }}">
     <link rel="stylesheet" href="{{ asset('app/assets/plugins/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/drf-brand.css') }}">
+    @include('layouts.police')
 </head>
 <body>
 <div class="drf-login drf-login--deux-panneaux">
@@ -56,6 +57,7 @@
                 <div class="drf-login__options"><label class="drf-case"><input type="checkbox" name="souvenir" value="1"> Se souvenir de moi</label></div>
                 <button type="submit" class="drf-btn drf-btn--primary drf-btn--block">Se connecter</button>
             </form>
+            <p class="drf-login__note"><a class="drf-lien" href="{{ route('presentation') }}">Présentation de l’application</a></p>
             <p class="drf-login__note">Mot de passe oublié : adressez-vous à l’administrateur.</p>
         </div>
     </main>

@@ -24,10 +24,21 @@ class TransportController extends Controller
         $this->authorize('viewAny', Transport::class);
 
         return $this->liste($r, 'transports.index', 'transports.liste', [
-            'lignes' => Liste::paginer($this->repo->transports($r, $r->user()), $r, self::TRIABLES),
+            // Actes saisis dans l'application et actes lus dans le Drive, dans une seule liste
+            'lignes' => $this->repo->transportsEtDrive($r, $r->user()),
             'compteurs' => $this->repo->compteursStatut($this->repo->transports($r->duplicate(array_diff_key($r->query(), ['statut' => 1])), $r->user())),
-            'types' => $this->refs->types('transport', $r->user()->idsTypesAutorises()), 'operateurs' => $this->refs->operateurs(),
+            'drive' => $this->repo->transportsDrive($r->duplicate(array_diff_key($r->query(), ['statut' => 1])), $r->user())?->count() ?? 0,
+            'types' => $this->refs->types('transport', $r->user()->idsTypesAutorises()),
+            'operateurChoisi' => $r->filled('operateur') ? DossierRepository::nomOperateur($r->input('operateur')) : null,
         ]);
+    }
+
+    /** Opérateurs proposés par le filtre de la liste (Select2) : opérateurs enregistrés et noms lus dans le Drive. */
+    public function operateurs(Request $r)
+    {
+        $this->authorize('viewAny', Transport::class);
+
+        return response()->json(['results' => $this->repo->rechercheOperateurs(trim((string) $r->query('q')), $r->user())]);
     }
 
     public function export(Request $r, ExportService $export)
@@ -127,17 +138,19 @@ class TransportController extends Controller
         $t = $this->service->enregistrer($t, $r->validated(), $r->user());
         $suite = $r->input('suite', 'brouillon');
         try {
-            if ($suite === 'soumettre') {
-                $this->authorize('soumettre', $t);
-                $this->circuit->soumettre($t->refresh());
-
-                return $this->ok('Dossier soumis à vérification.', [], route('transports.show', $t));
-            }
             if ($suite === 'valider') {
-                $this->authorize('valider', $t->refresh());
-                $this->circuit->valider($t, $r->user());
+                $this->authorize('etablir', $t->refresh());
+                abort_unless($r->user()->can('dossier.decider'), 403);
+                $this->circuit->etablir($t, $r->user());
+                $this->circuit->decider($t->refresh(), true);
 
-                return $this->ok("Autorisation {$t->numero_complet} validée.", [], route('transports.show', $t));
+                return $this->ok("Autorisation {$t->numero_complet} enregistrée et validée.", [], route('transports.show', $t));
+            }
+            if ($suite === 'imprimer') {
+                $this->authorize('etablir', $t->refresh());
+                $this->circuit->etablir($t, $r->user());
+
+                return $this->ok("Autorisation {$t->numero_complet} établie.", [], route('transports.show', $t).'?imprimer=1');
             }
         } catch (RegleMetier $e) {
             // La saisie est conservée en brouillon ; les erreurs sont affichées sur la fiche

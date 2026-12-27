@@ -15,6 +15,7 @@
         @if ($d->origine)<dt>Autorisation d’origine</dt><dd><a href="{{ route('coupes.show', $d->origine) }}">{{ $d->origine->libelleNumero() }}</a></dd>@endif
     @endif
     <dt>Saisi par</dt><dd>{{ $d->createur?->name ?? '—' }} ({{ $d->source->libelle() }}, {{ $d->poste_id }})</dd>
-    @if ($d->validateur)<dt>Validé par</dt><dd>{{ $d->validateur->name }} le @date($d->valide_le)</dd>@endif
+    @if ($d->validateur)<dt>Établi par</dt><dd>{{ $d->validateur->name }} le @date($d->valide_le)</dd>@endif
+    @if ($d->estEmis())<dt>Dossier</dt><dd>{{ $d->libelleDecision() }}</dd>@endif
     @if ($d->motif_annulation)<dt>Annulation</dt><dd class="text-danger">{{ $d->motif_annulation }} — {{ $d->annulateur?->name }}, @date($d->annule_le)</dd>@endif
 </dl>

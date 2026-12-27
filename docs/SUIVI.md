@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | Liste et recherche, export, duplication | `TransportController`, `DossierRepository`, `views/transports` | fait |
 | Assistant en cinq étapes, cumuls, instantané du quota | `TransportService`, `QuotaService`, `TransportRequest` | fait |
-| À vérifier et à valider | `DossierController`, `DossierService`, `views/dossiers` | fait |
+| À vérifier et à valider | — | supprimé à la demande du maître d’ouvrage (voir plus bas) |
 | Aperçu, impression, réimpression, papier pré-imprimé | `DocumentService`, `views/documents`, `config/preimpression.php` | partiel : mise en page à comparer aux originaux ; textes officiels à fournir |
 | Annulations | `DossierController` | fait |
 
@@ -110,3 +110,23 @@
 | Tests automatisés | `tests/` | fait |
 | Revue de l’affichage mobile et de l’accessibilité | — | à faire : libellés et structure posés, pas de revue sur appareil ni à l’aide d’un outil |
 | Contrôle visuel des écrans | — | partiel : connexion, accueil, dépôt, assistant transport et statistiques essayés au navigateur |
+
+## Demandes après la première version
+
+| Demande | État |
+| --- | --- |
+| Menus réduits à sept, bandeau et pied de page compacts, police IBM Plex Sans | fait |
+| Tableaux de six colonnes au plus, menu « Actions » | fait |
+| Autorisation de planches et chevrons d’après le document en usage, PDF téléchargeable dès le brouillon | fait |
+| « Déjà transporté avant l’application » sur les importations | fait |
+| Page de présentation | fait |
+| Reprise préremplie avec numéro et date proposés | fait ; essayée sur quelques actes de coupe |
+| Saisie en masse | fait |
+| Guides administrateur et agent | fait |
+| Plus de circuit de validation ; « Dossier validé / Non validé » après impression, par document ou par lot repris ; directeur en consultation seule | fait, couvert par les tests |
+| Lecture du dossier « DRF TRANSPORT » : relevé des anciennes autorisations de transport, rangement par année, statistiques | fait ; lecteur .doc intégré, couvert par `TransportsHistoriquesTest` |
+| Surveillance des dossiers « DOSSIERS_COUPE » et « DRF TRANSPORT » : tout fichier Word ajouté est détecté (toutes les 15 min) ; fichiers modifiés repris la nuit | fait, couvert par `SurveillanceTest` |
+| Organisation du dossier des autorisations en COUPES/<type>/<année> et TRANSPORTS/<type>/<année> ; rangement automatique des fichiers détectés | fait, couvert par `SurveillanceTest` |
+| Guides administrateur, agent et directeur mis à jour le 26/12/2026 (sept menus, transports du Drive, importations et quotas, coupe citée en fenêtre, statistiques, invalidation, « Sans numéro ») ; captures refaites sur la base fictive `autorisation_drf_guide` ; téléchargement du guide du profil en PDF depuis le menu de l'utilisateur | fait, couvert par `GuidesTest` |
+| Vue d’ensemble redessinée (27/12/2026) : bandeau d’accueil avec la date et le choix de la période, synthèse côte à côte des coupes et des transports avec les éléments à traiter, « À surveiller » remonté, détail par type avec la part de chaque type ; les types sans acte sur la période sont regroupés sur une ligne ; thème sombre | fait, couvert par `AccueilTest` ; essayé au navigateur sur ordinateur, pas sur téléphone |
+| Page de présentation redessinée (27/12/2026) : bandeau en deux colonnes avec illustration décorative, fonctions mises à jour (tous les types de transport, Drive, importations et quotas, invalidation), parcours en frise, trois profils, appel final ; toujours aucune donnée de la base | fait ; essayée au navigateur sur ordinateur |

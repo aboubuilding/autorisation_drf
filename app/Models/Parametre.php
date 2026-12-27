@@ -13,13 +13,16 @@ class Parametre extends Model
 
     protected $guarded = ['id'];
 
-    /** Cache mémoire. */
+    /** Cache mémoire : tous les paramètres sont lus en une requête au premier besoin. */
     private static array $cache = [];
+
+    private static bool $charge = false;
 
     public static function valeur(string $cle, mixed $defaut = null): mixed
     {
-        if (! array_key_exists($cle, self::$cache)) {
-            self::$cache[$cle] = static::where('cle', $cle)->value('valeur');
+        if (! self::$charge) {
+            self::$cache = static::query()->pluck('valeur', 'cle')->all() + self::$cache;
+            self::$charge = true;
         }
 
         return self::$cache[$cle] ?? $defaut;
@@ -34,5 +37,6 @@ class Parametre extends Model
     public static function viderCache(): void
     {
         self::$cache = [];
+        self::$charge = false;
     }
 }

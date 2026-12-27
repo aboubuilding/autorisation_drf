@@ -3,6 +3,7 @@
 @section('icone', $def['icone'])
 @section('fil', $def['cle'] === 'utilisateurs' ? 'Administration' : 'Référentiels')
 @section('actions')
+    @if ($def['cle'] === 'prefectures')@can('rapports.voir')<a class="btn btn-outline-primary" href="{{ route('statistiques.rapports', ['rapport' => 'par_prefecture']) }}"><i class="fas fa-table"></i> Rapport par préfecture</a>@endcan @endif
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#saisie" data-action="{{ route('referentiels.store', $def['cle']) }}"
             data-titre="Nouveau" data-modal-valeurs="{{ json_encode(['actif' => true, 'validite_jours' => (int) \App\Models\Parametre::valeur('validite_jours_defaut', 7)]) }}"><i class="fas fa-plus"></i> Nouveau</button>
 @endsection

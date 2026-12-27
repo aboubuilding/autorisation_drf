@@ -14,8 +14,8 @@
 @if ($cloture)<div class="alert alert-success">Migration clôturée le {{ \App\Support\Format::dateHeure($cloture) }}.</div>@endif
 <x-carte titre="Synthèse par année et par type">
     <x-table-drf :actions="false" :lignes="$lignes" vide="Aucun lot repris.">
-        <x-slot:entetes>@foreach ($entetes as $e)<th>{{ $e }}</th>@endforeach</x-slot:entetes>
-        @foreach ($lignes as $l)<tr>@foreach ($l as $v)<td>{{ $v }}</td>@endforeach</tr>@endforeach
+        <x-slot:entetes>@foreach (\App\Support\Tableau::entetes($entetes) as $e)<th>{{ $e }}</th>@endforeach</x-slot:entetes>
+        @foreach ($lignes as $l)<tr>@foreach (\App\Support\Tableau::ligne($entetes, collect($l)->all()) as $v)<td><x-cellule :valeur="$v" /></td>@endforeach</tr>@endforeach
     </x-table-drf>
 </x-carte>
 <div class="row">

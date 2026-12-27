@@ -7,7 +7,6 @@ enum StatutDossier: string
     use Libelle;
 
     case Brouillon = 'brouillon';
-    case AVerifier = 'a_verifier';
     case Valide = 'valide';
     case Imprime = 'imprime';
     case Annule = 'annule';
@@ -16,8 +15,7 @@ enum StatutDossier: string
     {
         return match ($this) {
             self::Brouillon => 'Brouillon',
-            self::AVerifier => 'À vérifier',
-            self::Valide => 'Validée',
+            self::Valide => 'Établie',
             self::Imprime => 'Imprimée',
             self::Annule => 'Annulée',
         };
@@ -26,12 +24,12 @@ enum StatutDossier: string
     public function couleur(): string
     {
         return match ($this) {
-            self::Brouillon => 'secondary', self::AVerifier => 'warning', self::Valide => 'success',
+            self::Brouillon => 'secondary', self::Valide => 'success',
             self::Imprime => 'primary', self::Annule => 'danger',
         };
     }
 
-    /** Statuts d'une autorisation émise (comptée pour le quota et les statistiques). */
+    /** Statuts d'une autorisation établie (numérotée). Seule la décision « validé » la fait compter. */
     public static function emis(): array
     {
         return [self::Valide->value, self::Imprime->value];

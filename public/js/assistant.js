@@ -16,10 +16,8 @@
         if (etape === 5) recap();
     }
 
-    // Soumission ou validation directe selon le nombre de niveaux du type
     function boutons() {
-        const niveaux = $('#type option:selected').data('niveaux');
-        $('.final').each(function () { $(this).toggle(etape === 5 && $(this).data('niveaux') === niveaux); });
+        $('.final').toggle(etape === 5);
     }
 
     function base(urlRecap) {
@@ -98,6 +96,10 @@
             $source.find('option[data-parent]').remove();
             $options.filter((_, x) => !type || String($(x).data('parent')) === type).clone().appendTo($source);
             $source.val($source.find('option[value="' + actuel + '"]').length ? actuel : '');
+            const vide = !!type && !$source.find('option[data-parent]').length;
+            $('#sans-importation').toggleClass('d-none', !vide);
+            const $lien = $('[data-lien-importation]');
+            if ($lien.length) $lien.attr('href', $lien.attr('href').split('?')[0] + (type ? '?type=' + encodeURIComponent(type) : ''));
             const $o = $('#type option:selected');
             $('#bloc-references').toggle($o.data('references') === 1);
             if (!$('#prefecture').val() && $o.data('defaut')) $('#prefecture').val($o.data('defaut')).trigger('change');

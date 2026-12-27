@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\RegleMetier;
 use App\Models\{AutorisationCoupe, Parametre, Transport};
 use App\Repositories\DossierRepository;
-use App\Services\{ArchiveService, DossierService, QuotaService};
+use App\Services\{ApercuDocument, ArchiveService, DossierService, QuotaService};
 use App\Services\Document\DocumentService;
 use Illuminate\Http\Request;
 
@@ -28,36 +28,56 @@ class DossierController extends Controller
         return route($d->famille() === 'transport' ? 'transports.show' : 'coupes.show', $d);
     }
 
-    public function soumettre(string $famille, int $id)
+    public function etablir(Request $r, string $famille, int $id)
     {
-        $d = $this->dossier($famille, $id, 'soumettre');
-        $this->service->soumettre($d);
+        $d = $this->dossier($famille, $id, 'etablir');
+        $valider = $r->boolean('valider');
+        abort_if($valider && ! $r->user()->can('dossier.decider'), 403);
+        $this->service->etablir($d, $r->user());
+        if ($valider) {
+            $this->service->decider($d->refresh(), true);
 
-        return $this->ok('Dossier soumis à vérification.', [], $this->fiche($d));
+            return $this->ok("Autorisation {$d->libelle_numero} enregistrée et validée.", [], $this->fiche($d));
+        }
+
+        return $this->ok("Autorisation {$d->libelle_numero} établie.", [], $this->fiche($d).'?imprimer=1');
     }
 
-    public function verifier(Request $r, string $famille, int $id)
+    public function decider(Request $r, string $famille, int $id)
     {
-        $this->service->verifier($this->dossier($famille, $id, 'verifier'), $r->input('motif'));
+        $d = $this->dossier($famille, $id, 'decider');
+        $r->validate(['valide' => ['required', 'boolean']]);
+        $this->service->decider($d, $r->boolean('valide'));
 
-        return $this->ok('Dossier marqué vérifié.');
+        return $this->ok($r->boolean('valide') ? "Dossier {$d->libelle_numero} validé : il est compté dans les statistiques."
+            : "Dossier {$d->libelle_numero} non validé : il n’est pas compté.");
     }
 
-    public function renvoyer(Request $r, string $famille, int $id)
+    public function numeroter(Request $r, string $famille, int $id)
     {
-        $d = $this->dossier($famille, $id, 'verifier');
-        $r->validate(['motif' => ['required', 'string', 'max:500']]);
-        $this->service->renvoyer($d, $r->input('motif'));
+        $d = $this->dossier($famille, $id, 'numeroter');
+        $r->validate(['numero' => ['required', 'integer', 'min:1', 'max:999999']]);
+        $this->service->renseignerNumero($d, (int) $r->input('numero'));
 
-        return $this->ok('Dossier renvoyé en brouillon.', [], route('validation.index'));
+        return $this->ok("Numéro {$d->refresh()->numero_complet} enregistré.");
     }
 
-    public function valider(string $famille, int $id)
+    public function invalider(Request $r, string $famille, int $id)
     {
-        $d = $this->dossier($famille, $id, 'valider');
-        $this->service->valider($d, auth()->user());
+        $d = $this->dossier($famille, $id, 'invalider');
+        $r->validate(['motif' => ['required', 'string', 'max:1000']]);
+        app(\App\Services\InvalidationService::class)->invalider($d, $r->input('motif'), $r->user());
 
-        return $this->ok("Autorisation {$d->numero_complet} validée.", [], $this->fiche($d));
+        return $this->ok("Document {$d->libelle_numero} invalidé : il n’est plus compté dans les statistiques.");
+    }
+
+    public function retablir(Request $r, string $famille, int $id)
+    {
+        $d = $this->dossier($famille, $id, 'retablir');
+        $r->validate(['motif' => ['nullable', 'string', 'max:1000']]);
+        app(\App\Services\InvalidationService::class)->retablir($d, $r->input('motif'), $r->user());
+
+        return $this->ok("Document {$d->libelle_numero} rétabli : il est de nouveau compté.");
     }
 
     public function annuler(Request $r, string $famille, int $id)
@@ -66,15 +86,18 @@ class DossierController extends Controller
         $r->validate(['motif' => ['required', 'string', 'max:500']]);
         $this->service->annuler($d, auth()->user(), $r->input('motif'));
 
-        return $this->ok("Autorisation {$d->numero_complet} annulée.");
+        return $this->ok("Autorisation {$d->libelle_numero} annulée.");
     }
 
-    public function supprimer(string $famille, int $id)
+    public function supprimer(Request $r, string $famille, int $id)
     {
         $d = $this->dossier($famille, $id, 'delete');
-        $this->service->supprimerBrouillon($d);
+        $brouillon = $d->statut === \App\Enums\StatutDossier::Brouillon;
+        $r->validate(['motif' => [$brouillon ? 'nullable' : 'required', 'string', 'max:500']]);
+        $this->service->supprimer($d, $r->input('motif'));
 
-        return $this->ok('Brouillon abandonné.', [], route($famille === 'transport' ? 'transports.index' : 'coupes.index'));
+        return $this->ok($brouillon ? 'Brouillon abandonné.' : "Autorisation {$d->libelle_numero} supprimée : les quantités sont remises en stock.",
+            [], route($famille === 'transport' ? 'transports.index' : 'coupes.index'));
     }
 
     /** Comptage et trace de chaque impression (RG11). */
@@ -92,6 +115,13 @@ class DossierController extends Controller
     public function pdf(Request $r, string $famille, int $id)
     {
         $d = $this->dossier($famille, $id, 'view');
+        // Un document repris garde son fichier d'origine (Word) : on le remet tel quel, sans rédiger un autre texte
+        if ($d->documentOrigine()) {
+            $extension = preg_replace('/\W/', '', pathinfo($d->chemin_archive, PATHINFO_EXTENSION));
+
+            return response($this->archive->disque()->get($d->chemin_archive), 200, ['Content-Type' => 'application/octet-stream',
+                'Content-Disposition' => 'attachment; filename="'.$this->archive->nomBase($d).'.'.$extension.'"']);
+        }
         if ($r->query('mode') === 'preimprime') {
             $this->authorize('imprimer', $d);
             $pdf = $this->documents->preimprime($d, (string) $r->query('imprimante', 'defaut'));
@@ -104,6 +134,15 @@ class DossierController extends Controller
 
         return response($pdf, 200, ['Content-Type' => 'application/pdf',
             'Content-Disposition' => ($r->boolean('telecharger') ? 'attachment' : 'inline')."; filename=\"$nom\""]);
+    }
+
+    /** Aperçu dans la page du document Word d'origine d'un acte repris. */
+    public function apercu(string $famille, int $id, ApercuDocument $apercu)
+    {
+        $d = $this->dossier($famille, $id, 'view');
+        abort_unless($d->documentOrigine() && ApercuDocument::prevoit(pathinfo($d->chemin_archive, PATHINFO_EXTENSION)), 404);
+
+        return $apercu->reponse($this->archive->disque()->get($d->chemin_archive), pathinfo($d->chemin_archive, PATHINFO_EXTENSION), $d->libelle_numero);
     }
 
     public function word(string $famille, int $id)
@@ -137,39 +176,6 @@ class DossierController extends Controller
         Parametre::definir("decalage.{$data['imprimante']}", json_encode(['x' => (float) $data['x'], 'y' => (float) $data['y']]), 'impression');
 
         return $this->ok('Décalage enregistré.');
-    }
-
-    public function validationIndex(Request $r, QuotaService $quota)
-    {
-        abort_unless($r->user()->can('dossier.verifier'), 403);
-        $file = $this->repo->fileValidation($r->user(), $r->query('famille'));
-        $d = $r->filled('dossier')
-            ? $file->first(fn ($x) => $x->famille().'-'.$x->id === $r->query('dossier'))
-            : $file->first();
-        $details = [];
-        if ($d) {
-            $details = ['erreurs' => $this->service->regles($d)->erreurs($d), 'historique' => $this->service->historique($d),
-                'cumuls' => $d instanceof Transport ? $quota->cumuls($d) : null, 'avertissements' => $this->avertissements($d, $quota)];
-        }
-
-        return view('dossiers.validation', ['file' => $file, 'd' => $d] + $details);
-    }
-
-    private function avertissements(Transport|AutorisationCoupe $d, QuotaService $quota): array
-    {
-        $a = [];
-        if (! $d->beneficiairePrincipal()?->telephone) {
-            $a[] = 'Le bénéficiaire n’a pas de numéro de téléphone.';
-        }
-        if ($d instanceof Transport && $d->dossierSource) {
-            foreach ($quota->cumuls($d) as $c) {
-                if ($c['quantite'] > 0 && $c['restant'] >= 0 && $c['restant'] <= $c['total'] * (float) Parametre::valeur('seuil_alerte_quota', 10) / 100) {
-                    $a[] = "Après ce transport, il restera {$c['restant']} {$c['produit']->libelle_court}.";
-                }
-            }
-        }
-
-        return $a;
     }
 
     public function annulations(Request $r)

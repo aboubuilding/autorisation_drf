@@ -105,17 +105,19 @@ class CoupeController extends Controller
         $a = $this->service->enregistrer($a, $r->validated(), $r->user());
         $suite = $r->input('suite', 'brouillon');
         try {
-            if ($suite === 'soumettre') {
-                $this->authorize('soumettre', $a);
-                $this->circuit->soumettre($a->refresh());
-
-                return $this->ok('Dossier soumis à vérification.', [], route('coupes.show', $a));
-            }
             if ($suite === 'valider') {
-                $this->authorize('valider', $a->refresh());
-                $this->circuit->valider($a, $r->user());
+                $this->authorize('etablir', $a->refresh());
+                abort_unless($r->user()->can('dossier.decider'), 403);
+                $this->circuit->etablir($a, $r->user());
+                $this->circuit->decider($a->refresh(), true);
 
-                return $this->ok("Autorisation {$a->numero_complet} validée.", [], route('coupes.show', $a));
+                return $this->ok("Autorisation {$a->numero_complet} enregistrée et validée.", [], route('coupes.show', $a));
+            }
+            if ($suite === 'imprimer') {
+                $this->authorize('etablir', $a->refresh());
+                $this->circuit->etablir($a, $r->user());
+
+                return $this->ok("Autorisation {$a->numero_complet} établie.", [], route('coupes.show', $a).'?imprimer=1');
             }
         } catch (RegleMetier $e) {
             session()->flash('erreur', 'Enregistré en brouillon. '.implode(' ', $e->erreurs ?: [$e->getMessage()]));
@@ -164,7 +166,7 @@ class CoupeController extends Controller
     public function renouveler(AutorisationCoupe $coupe)
     {
         $this->authorize('view', $coupe);
-        abort_unless(auth()->user()->canAny(['brouillon.gerer', 'dossier.valider']), 403);
+        abort_unless(auth()->user()->can('brouillon.gerer'), 403);
         $n = $this->service->renouveler($coupe, auth()->user());
 
         return $this->ok('Renouvellement créé en brouillon.', [], auth()->user()->can('update', $n) ? route('coupes.edit', $n) : route('coupes.show', $n));

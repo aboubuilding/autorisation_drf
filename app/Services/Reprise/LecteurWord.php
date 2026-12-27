@@ -10,6 +10,23 @@ use ZipArchive;
 /** Lit un .docx sans le modifier : paragraphes et zones colorées ou surlignées. */
 class LecteurWord
 {
+    /** @return array{cree: ?string, modifie: ?string} dates enregistrées par Word dans le fichier */
+    public function dates(string $contenu): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'drf');
+        file_put_contents($tmp, $contenu);
+        $zip = new ZipArchive;
+        $xml = '';
+        if ($zip->open($tmp) === true) {
+            $xml = (string) $zip->getFromName('docProps/core.xml');
+            $zip->close();
+        }
+        @unlink($tmp);
+        $lire = fn (string $champ) => preg_match("/<dcterms:$champ\b[^>]*>(\d{4}-\d{2}-\d{2})/", $xml, $m) ? $m[1] : null;
+
+        return ['cree' => $lire('created'), 'modifie' => $lire('modified')];
+    }
+
     /** @return array{paragraphes: string[], surlignes: string[], texte: string} */
     public function lire(string $contenu): array
     {

@@ -1,40 +1,44 @@
 <?php
 
-// Matrice des droits du document de conception (source unique, semée dans les permissions).
-$tous = ['administrateur', 'directeur', 'chef_division', 'agent_saisie', 'agent_archives', 'consultant'];
+// Trois profils (demande du maître d’ouvrage). Source unique, semée dans les permissions.
+$tous = ['administrateur', 'directeur', 'agent_saisie'];
+$gestion = ['administrateur', 'agent_saisie'];
 
 return [
     'roles' => [
         'administrateur' => 'Administrateur',
-        'directeur' => 'Directeur (signataire)',
-        'chef_division' => 'Chef de division',
+        'directeur' => 'Directeur (consultation)',
         'agent_saisie' => 'Agent de saisie',
-        'agent_archives' => 'Agent d’archives',
-        'consultant' => 'Consultant',
     ],
     'capacites' => [
+        // Le directeur ne fait que consulter : aucune capacité d'écriture
         'consulter' => $tous,
-        'brouillon.gerer' => ['chef_division', 'agent_saisie'],
-        'dossier.verifier' => ['directeur', 'chef_division'],
-        // Chef de division : paramétrable (paramètre « validation_chef »)
-        'dossier.valider' => ['directeur', 'chef_division'],
-        'dossier.imprimer' => ['directeur', 'chef_division', 'agent_saisie'],
-        'dossier.annuler' => ['directeur'],
-        'sources.gerer' => ['directeur', 'chef_division', 'agent_saisie'],
-        'depot.traiter' => ['chef_division', 'agent_saisie', 'agent_archives'],
-        'archives.relancer' => ['agent_archives', 'administrateur'],
-        'reprise.lancer' => ['administrateur', 'agent_archives'],
-        'reprise.verifier' => ['agent_archives', 'chef_division', 'administrateur'],
-        'reprise.rapport' => ['administrateur', 'agent_archives', 'directeur'],
-        'rapprochement.consulter' => ['administrateur', 'agent_archives', 'directeur'],
-        'rapprochement.lancer' => ['administrateur', 'agent_archives'],
+        'brouillon.gerer' => $gestion,
+        'dossier.imprimer' => $gestion,
+        'dossier.decider' => $gestion,
+        // Invalidation motivée et rétablissement d'un document (décision du 26/12/2026 : les trois profils)
+        'document.invalider' => $tous,
+        // Numéro d'un ancien document repris sans numéro (ou corrigé), saisi plus tard
+        'dossier.numeroter' => $gestion,
+        'dossier.annuler' => ['agent_saisie'],
+        // Un dossier établi ne se supprime que par l'administrateur ; les quantités reviennent en stock
+        'dossier.supprimer' => ['administrateur'],
+        'sources.gerer' => $gestion,
+        // Départs de véhicules : quantités effectivement transportées
+        'depot.traiter' => $gestion,
+        'archives.relancer' => $gestion,
+        'reprise.lancer' => $gestion,
+        'reprise.verifier' => $gestion,
+        'reprise.rapport' => $tous,
+        'rapprochement.consulter' => $tous,
+        'rapprochement.lancer' => $gestion,
         'stats.perimetre' => $tous,
         'stats.tous' => ['administrateur', 'directeur'],
-        'rapports.voir' => ['chef_division', 'directeur', 'administrateur', 'consultant'],
-        'alertes.voir' => ['chef_division', 'directeur', 'agent_saisie'],
-        'registre.voir' => ['chef_division', 'directeur', 'administrateur', 'agent_archives'],
-        'consolidation.gerer' => ['administrateur', 'agent_archives'],
-        'operateurs.gerer' => ['administrateur', 'chef_division', 'agent_saisie'],
+        'rapports.voir' => $tous,
+        'alertes.voir' => $tous,
+        'registre.voir' => $tous,
+        'consolidation.gerer' => ['administrateur'],
+        'operateurs.gerer' => $gestion,
         'referentiels.gerer' => ['administrateur'],
         'admin.gerer' => ['administrateur'],
         'audit.consulter' => ['administrateur', 'directeur'],

@@ -25,6 +25,13 @@ class NumerotationService
         $dossier->numero_complet = $this->formater($type, $compteur->dernier_numero);
     }
 
+    /** Numéro proposé à la saisie : le suivant du compteur, sans le réserver. */
+    public function proposer(TypeAutorisation $type, int $annee): int
+    {
+        return (int) CompteurNumero::where(['type_transport_id' => $this->porteur($type)->id,
+            'annee' => $type->remise_zero_annuelle ? $annee : 0])->value('dernier_numero') + 1;
+    }
+
     /** RG15 : le compteur est porté à la plus grande valeur entre le courant et le numéro saisi. */
     public function positionner(TypeAutorisation $type, int $annee, int $numero): void
     {

@@ -11,24 +11,15 @@
     <link rel="stylesheet" href="{{ asset('app/assets/plugins/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ asset('app/assets/plugins/select2/css/select2.min.css') }}">
     <link rel="stylesheet" href="{{ asset('app/assets/plugins/flatpickr/flatpickr.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('app/assets/plugins/datatables/dataTables.bootstrap5.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/drf-brand.css') }}">
     <link rel="stylesheet" href="{{ asset('app/assets/css/drf.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ config('drf.version') }}">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
     @stack('styles')
+    @include('layouts.police')
 </head>
 <body>
 <div class="env-page-wrapper">
-    <header class="drf-bandeau drf-sur-vert">
-        <div class="drf-bandeau__inst">
-            <img class="drf-bandeau__armoiries" src="{{ asset('images/brand/armoiries-togo.png') }}" alt="Armoiries du Togo">
-            <div class="drf-bandeau__textes">
-                <span class="drf-bandeau__rep">RÉPUBLIQUE TOGOLAISE</span>
-                <span class="drf-bandeau__min">Ministère de l’Environnement, des Ressources forestières, de la Protection côtière et du Changement climatique</span>
-            </div>
-        </div>
-        <span class="drf-bandeau__min">Direction des Ressources Forestières — {{ config('drf.poste_code') }}</span>
-    </header>
-
     @include('layouts.entete')
 
     <x-page-header :titre="$__env->yieldContent('titre')" :icone="$__env->yieldContent('icone', 'fa-leaf')">
@@ -45,9 +36,9 @@
         <div class="env-footer-body">
             <div class="env-footer-left">
                 <img class="env-footer-logo" src="{{ asset('images/brand/drf-icon.svg') }}" alt="">
-                <div class="env-footer-copy"><strong>DRF Gestion</strong><br><small>Autorisations forestières — {{ now()->year }}</small></div>
+                <div class="env-footer-copy"><strong>DRF Gestion</strong> <small>— {{ config('drf.ministere_court') }} — {{ now()->year }}</small></div>
             </div>
-            <div class="env-footer-right"><span class="env-footer-version">{{ config('drf.version') }}</span></div>
+            <div class="env-footer-right">Direction des Ressources Forestières — {{ config('drf.poste_code') }} <span class="env-footer-version">{{ config('drf.version') }}</span></div>
         </div>
     </footer>
 </div>
@@ -67,8 +58,11 @@
 <script src="{{ asset('app/assets/plugins/select2/js/select2.min.js') }}"></script>
 <script src="{{ asset('app/assets/plugins/sweetalert/sweetalert2.all.min.js') }}"></script>
 <script src="{{ asset('app/assets/plugins/flatpickr/flatpickr.js') }}"></script>
+<script src="{{ asset('app/assets/plugins/datatables/dataTables.min.js') }}"></script>
+<script src="{{ asset('app/assets/plugins/datatables/dataTables.bootstrap5.min.js') }}"></script>
+<script>window.DRF_DATATABLES_LANGUE = @json(asset('app/assets/plugins/datatables/fr-FR.json'));</script>
 <script src="{{ asset('app/assets/js/drf.js') }}"></script>
-<script src="{{ asset('js/app.js') }}?v={{ config('drf.version') }}"></script>
+<script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
 @stack('scripts')
 </body>
 </html>

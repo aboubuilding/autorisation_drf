@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('titre', 'Quittances')
 @section('icone', 'fa-receipt')
-@section('fil', 'Importations et quittances')
+@section('fil', 'Importations et quotas')
 @section('actions')
     @can('sources.gerer')<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#quittance" data-action="{{ route('quittances.store') }}" data-titre="Nouvelle quittance"><i class="fas fa-plus"></i> Nouvelle quittance</button>@endcan
 @endsection

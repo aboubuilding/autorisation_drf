@@ -60,7 +60,7 @@ class TransportService
         });
     }
 
-    /** Erreurs bloquantes avant soumission ou validation. */
+    /** Erreurs bloquantes avant établissement. */
     public function erreurs(Transport $t): array
     {
         $t->load('dossierSource.lignes', 'quittance', 'type', 'lignes');
@@ -83,7 +83,7 @@ class TransportService
         } elseif ($t->quittance->autorisation_importation_id !== $source->id) {
             $erreurs[] = 'La quittance n’appartient pas à ce dossier source.';
         } elseif (Transport::where('quittance_id', $t->quittance_id)->where('id', '!=', $t->id)
-            ->whereIn('statut', StatutDossier::emis())->exists()) {
+            ->engagentQuota()->exists()) {
             $erreurs[] = 'La quittance est déjà utilisée par un autre transport.';
         }
         $quantites = $t->lignes->pluck('quantite', 'produit_id')->all();

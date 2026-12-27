@@ -28,6 +28,7 @@
     .pied { position: fixed; bottom: -12mm; left: 0; right: 0; text-align: center; font-size: 8pt; border-top: 1px solid #000; padding-top: 3px; }
     .filigrane { position: fixed; top: 40%; left: 0; right: 0; text-align: center; font-size: 60pt; color: #bbb; transform: rotate(-30deg); }
     .qr { position: fixed; bottom: 2mm; left: 0; width: 22mm; }
+    @yield('styles')
 </style>
 </head>
 <body>
@@ -55,6 +56,7 @@
 
     @yield('corps')
 
+    @section('signature')
     <div class="signature">
         <div>{{ $b['lieu_signature'] }}, le {{ $b['date_signature'] }}</div>
         <div><strong>{{ $b['signataire_fonction'] }}</strong></div>
@@ -66,5 +68,6 @@
         <u>Copie :</u>
         @foreach ($b['copies'] as $copie)<div>- {{ $copie }}</div>@endforeach
     </div>
+    @show
 </body>
 </html>

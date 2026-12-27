@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('titre', 'Autorisations d’importation')
 @section('icone', 'fa-file-import')
-@section('fil', 'Importations et quittances')
+@section('fil', 'Importations et quotas')
 @section('actions')
     @can('sources.gerer')<a class="btn btn-primary" href="{{ route('sources.create') }}"><i class="fas fa-plus"></i> Nouvelle importation</a>@endcan
 @endsection

@@ -20,6 +20,7 @@ class CoupeRequest extends FormRequest
             'superficie_ha' => ['nullable', 'numeric', 'min:0', 'max:999999'],
             'lieu_dit' => ['nullable', 'string', 'max:150'], 'commune' => ['nullable', 'string', 'max:150'],
             'prefecture' => ['nullable', 'string', 'max:100'], 'region' => ['nullable', 'string', 'max:100'],
+            'direction_id' => ['nullable', \Illuminate\Validation\Rule::exists('structures_suivi', 'id')->where('nature', 'direction_prefectorale')],
             'plantation_privee' => ['nullable', 'boolean'], 'donnees' => ['array'], 'donnees.*' => ['nullable', 'string', 'max:500'],
             'essences' => ['array'], 'essences.*.essence_id' => ['nullable', 'exists:essences,id'],
             'essences.*.nb_pieds' => ['nullable', 'integer', 'min:0'], 'essences.*.volume_m3' => ['nullable', 'numeric', 'min:0'],
@@ -27,7 +28,7 @@ class CoupeRequest extends FormRequest
             'references.*.numero' => ['nullable', 'string', 'max:120'], 'references.*.date_reference' => ['nullable', 'date'],
             'references.*.structure_emettrice_id' => ['nullable', 'exists:structures_suivi,id'], 'references.*.avis' => ['nullable', 'string', 'max:200'],
             'structures' => ['array'], 'structures.*' => ['nullable', 'exists:structures_suivi,id'],
-            'suite' => ['nullable', 'in:brouillon,soumettre,valider'],
+            'suite' => ['nullable', 'in:brouillon,imprimer,valider'],
         ];
     }
 

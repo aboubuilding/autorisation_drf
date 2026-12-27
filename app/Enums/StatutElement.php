@@ -20,7 +20,7 @@ enum StatutElement: string
             self::AAnalyser => 'À analyser',
             self::Analyse => 'Analysé',
             self::AVerifier => 'À vérifier',
-            self::Valide => 'Validé',
+            self::Valide => 'Repris',
             self::Rejete => 'Rejeté',
             self::Doublon => 'Doublon',
             self::Erreur => 'En erreur',

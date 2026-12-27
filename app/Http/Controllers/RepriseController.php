@@ -84,9 +84,23 @@ class RepriseController extends Controller
                 Format::date($e->donnees_extraites['date_signature'] ?? null), $e->score_confiance, implode(' ', $e->anomalies ?? []), $e->message_erreur]));
     }
 
+    public function decider(Request $r, LotImport $lot)
+    {
+        $this->authorize('reprise.lancer');
+        $r->validate(['valide' => ['required', 'boolean']]);
+        ['appliques' => $n, 'refus' => $refus] = $this->service->deciderLot($lot, $r->boolean('valide'), $r->user());
+        $choix = $r->boolean('valide') ? 'validé' : 'non validé';
+
+        return $this->ok("Lot « $choix » : $n dossier(s) déjà repris mis à jour, les suivants le seront à la reprise."
+            .($refus ? ' Refusés : '.implode(' ; ', $refus) : ''), $refus ? ['persistant' => true] : []);
+    }
+
     public function annuler(LotImport $lot)
     {
         $this->authorize('reprise.lancer');
+        if ($this->service->contientDesValides($lot) && ! auth()->user()->can('dossier.supprimer')) {
+            throw new \App\Exceptions\RegleMetier('Ce lot contient des dossiers validés : seul l’administrateur peut l’annuler.');
+        }
         $this->service->annuler($lot);
 
         return $this->ok('Lot annulé : les originaux sont conservés.');
@@ -111,17 +125,28 @@ class RepriseController extends Controller
     public function element(ElementImport $element)
     {
         $this->authorize('reprise.verifier');
+        $this->service->preparer($element);
+        $element->refresh();
         $lu = null;
         $erreur = null;
         try {
-            $lu = in_array($element->extension, ['doc', 'docx']) ? $this->service->texte($element) : null;
+            $lu = in_array($element->extension, ['doc', 'docx', 'docm']) ? $this->service->texte($element) : null;
         } catch (\Throwable $e) {
             $erreur = $e->getMessage();
         }
 
-        return view('reprise.element', ['element' => $element, 'd' => $element->donnees_extraites ?? [], 'lu' => $lu, 'erreur' => $erreur,
+        $d = $element->donnees_extraites ?? [];
+        $d += ['dossier_valide' => $element->lot->dossier_valide];
+        $proposition = null;
+        if ($element->statut !== StatutElement::Valide && in_array($element->extension, ['doc', 'docx', 'docm'])) {
+            $proposition = $this->service->proposition($element, $d);
+            $d = array_merge($d, \Illuminate\Support\Arr::only($proposition, ['numero', 'date_signature']));
+        }
+
+        return view('reprise.element', ['element' => $element, 'd' => $d, 'proposition' => $proposition, 'lu' => $lu, 'erreur' => $erreur,
             'pdf' => app(\App\Services\LibreOffice::class)->disponible(), 'types' => $this->refs->types(),
-            'produits' => \App\Models\Produit::orderBy('ordre_detail')->get()]);
+            'produits' => \App\Models\Produit::orderBy('ordre_detail')->get(),
+            'essences' => \App\Models\Essence::orderBy('nom_commun')->pluck('nom_commun', 'id')->all()]);
     }
 
     public function document(Request $r, ElementImport $element)
@@ -137,17 +162,27 @@ class RepriseController extends Controller
 
     private function donnees(Request $r): array
     {
-        return $r->validate(['type_id' => ['nullable', 'exists:types_autorisation,id'], 'numero' => ['nullable', 'integer', 'min:1'],
+        return $r->validate(['dossier_valide' => ['nullable', 'boolean'], 'type_id' => ['nullable', 'exists:types_autorisation,id'], 'numero' => ['nullable', 'integer', 'min:1'],
             'date_signature' => ['nullable', 'date'], 'operateur' => ['nullable', 'string', 'max:255'], 'reference' => ['nullable', 'string', 'max:120'],
             'date_importation' => ['nullable', 'date'], 'quittance' => ['nullable', 'string', 'max:60'], 'date_quittance' => ['nullable', 'date'],
             'itineraire' => ['nullable', 'string', 'max:2000'], 'nb_pieds' => ['nullable', 'integer', 'min:1'],
             'lignes' => ['nullable', 'array'], 'lignes.*' => ['nullable', 'integer', 'min:0'],
-            'autorisees' => ['nullable', 'array'], 'autorisees.*' => ['nullable', 'integer', 'min:0'], 'total_lu' => ['nullable', 'integer', 'min:0']]);
+            'autorisees' => ['nullable', 'array'], 'autorisees.*' => ['nullable', 'integer', 'min:0'], 'total_lu' => ['nullable', 'integer', 'min:0'],
+            'volume_m3' => ['nullable', 'numeric', 'min:0', 'max:999999'], 'superficie_ha' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'essence_id' => ['nullable', 'exists:essences,id'], 'localite' => ['nullable', 'string', 'max:150'], 'lieu_dit' => ['nullable', 'string', 'max:150'],
+            'commune' => ['nullable', 'string', 'max:150'], 'prefecture' => ['nullable', 'string', 'max:100'], 'region' => ['nullable', 'string', 'max:100'],
+            'qualite' => ['nullable', 'string', 'max:60'], 'domicile' => ['nullable', 'string', 'max:200'], 'telephone' => ['nullable', 'string', 'max:40'],
+            'sous_couvert' => ['nullable', 'string', 'max:200'], 'references' => ['nullable', 'array'],
+            'references.*.nature' => ['nullable', \Illuminate\Validation\Rule::enum(\App\Enums\NatureReference::class)],
+            'references.*.numero' => ['nullable', 'string', 'max:120'], 'references.*.date_reference' => ['nullable', 'date']]);
     }
 
     private function suivant(ElementImport $element): string
     {
-        $suivant = ElementImport::where('statut', 'a_verifier')->whereKeyNot($element->id)->orderBy('donnees_extraites->date_signature')->orderBy('id')->first();
+        // Les documents pas encore analysés le seront à leur ouverture
+        $suivant = ElementImport::whereIn('statut', ['a_verifier', 'a_analyser'])->whereKeyNot($element->id)
+            ->whereHas('lot', fn ($q) => $q->whereNotIn('statut', ['annule', 'cloture']))
+            ->orderByRaw("statut = 'a_analyser'")->orderBy('donnees_extraites->date_signature')->orderBy('id')->first();
 
         return $suivant ? route('reprise.element', $suivant) : route('reprise.verification');
     }
@@ -166,7 +201,7 @@ class RepriseController extends Controller
         $this->service->corriger($element, $this->donnees($r));
         $r->boolean('retenir') ? $this->service->retenir($element->refresh(), $r->user()) : $this->service->valider($element->refresh(), $r->user());
 
-        return $this->ok('Document validé.', [], $this->suivant($element));
+        return $this->ok('Document repris.', [], $this->suivant($element));
     }
 
     public function rejeter(Request $r, ElementImport $element)

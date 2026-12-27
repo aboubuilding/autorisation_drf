@@ -24,7 +24,7 @@ class TransportRequest extends FormRequest
             'references' => ['array'], 'references.*.nature' => ['nullable', Rule::enum(NatureReference::class)],
             'references.*.numero' => ['nullable', 'string', 'max:120'], 'references.*.date_reference' => ['nullable', 'date'],
             'references.*.structure_emettrice_id' => ['nullable', 'exists:structures_suivi,id'], 'references.*.avis' => ['nullable', 'string', 'max:200'],
-            'suite' => ['nullable', 'in:brouillon,soumettre,valider'],
+            'suite' => ['nullable', 'in:brouillon,imprimer,valider'],
         ];
     }
 

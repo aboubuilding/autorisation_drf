@@ -54,9 +54,8 @@ class DemoSeeder extends Seeder
                 'quantites' => [$p['PLANCHE_BB_5M'] => $pl, $p['CHEVRON_2_8_BR'] => $c8, $p['CHEVRON_2_6_BR'] => $c6, $p['MORCEAU_2_6_BR_2_2M'] => $m],
             ], $users['agent_saisie']);
             if ($valider) {
-                $circuit->soumettre($t);
-                $circuit->verifier($t->refresh());
-                $circuit->valider($t->refresh(), $users['directeur']);
+                $circuit->etablir($t, $users['agent_saisie']);
+            $circuit->decider($t->refresh(), true);
             }
         }
 
@@ -68,9 +67,8 @@ class DemoSeeder extends Seeder
             'references' => [['nature' => 'demande', 'date_reference' => now()->subDays(30)->toDateString()],
                 ['nature' => 'attestation_plantation', 'numero' => 'DEMO-AP-1', 'date_reference' => now()->subDays(25)->toDateString()]],
         ], $users['agent_saisie']);
-        $circuit->soumettre($coupe);
-        $circuit->verifier($coupe->refresh());
-        $circuit->valider($coupe->refresh(), $users['directeur']);
+        $circuit->etablir($coupe, $users['agent_saisie']);
+            $circuit->decider($coupe->refresh(), true);
     }
 
     /** Un compte de démonstration par profil. */
@@ -85,7 +83,7 @@ class DemoSeeder extends Seeder
             $u = User::firstOrCreate(['email' => str_replace('_', '.', $role).'@drf.test'],
                 ['name' => 'Démo '.config('droits.roles')[$role], 'password' => self::MOT_DE_PASSE, 'actif' => true]);
             $u->syncRoles([$role]);
-            $u->types()->sync($role === 'agent_archives' ? [] : $types);
+            $u->types()->sync($types);
 
             return [$role => $u];
         })->all();

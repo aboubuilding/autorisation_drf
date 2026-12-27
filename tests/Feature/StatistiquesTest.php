@@ -31,6 +31,29 @@ class StatistiquesTest extends TestCase
         $this->assertSame([1, 0, 12], [$t['total'], $t['comparaison']['total'], (int) $t['produits']->first()->quantite]);
     }
 
+    public function test_suivi_par_periode(): void
+    {
+        $directeur = $this->utilisateur('directeur');
+        $this->valider($this->brouillon($this->source(), ['PLANCHE_BB_5M' => 12]), $directeur);
+        $suivi = app(\App\Services\SuiviPeriodeService::class);
+
+        foreach (['jour', 'semaine', 'mois', 'annee', 'tout'] as $code) {
+            $this->actingAs($directeur)->get(route('tableau-de-bord', ['periode' => $code]))->assertOk()->assertSeeInOrder(['id="synthese-coupe"', 'id="synthese-transport"', 'À surveiller', 'id="titre-coupe"', 'id="titre-transport"'], false)
+                ->assertViewHas('parType', fn ($types) => $types->sum('valides') === 1);
+            $f = $suivi->periode(['periode' => $code]);
+            $operations = $suivi->operations($directeur, $f);
+            $this->assertSame(1, $operations->count(), $code);
+            $this->assertSame(1, $suivi->activite($operations, $directeur, $f)['saisis'], $code);
+            $this->assertSame(1, $suivi->evolution($directeur, $f)['totaux']['transport'], $code);
+            $this->actingAs($directeur)->get(route('statistiques.tableau', ['periode' => $code]))->assertOk()->assertSee('Tous les dossiers traités');
+        }
+
+        // Période passée : ni activité ni acte validé
+        $f = $suivi->periode(['du' => '2000-01-01', 'au' => '2000-12-31']);
+        $this->assertSame(['perso', 0, 0], [$f['periode'], $suivi->operations($directeur, $f)->count(), array_sum($suivi->evolution($directeur, $f)['totaux'])]);
+        $this->actingAs($directeur)->get(route('statistiques.tableau', ['du' => '2000-01-01', 'au' => '2000-12-31']))->assertOk();
+    }
+
     public function test_consolidation_idempotente_par_uuid(): void
     {
         $source = $this->source();

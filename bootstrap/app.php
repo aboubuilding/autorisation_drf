@@ -18,7 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['actif' => CompteActif::class, 'permission' => PermissionMiddleware::class, 'role' => RoleMiddleware::class]);
-        $middleware->redirectGuestsTo(fn () => route('connexion'));
+        // Un visiteur qui ouvre l'application voit d'abord la présentation
+        $middleware->redirectGuestsTo(fn ($request) => $request->path() === '/' ? route('presentation') : route('connexion'));
         $middleware->redirectUsersTo('/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

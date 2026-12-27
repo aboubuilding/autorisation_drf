@@ -47,13 +47,12 @@ trait Donnees
         ], $u ?? $this->utilisateur('agent_saisie'));
     }
 
-    protected function valider(Transport $t, ?User $directeur = null): Transport
+    /** Établit le dossier puis le déclare validé. */
+    protected function valider(Transport $t, ?User $agent = null): Transport
     {
-        $directeur ??= $this->utilisateur('directeur');
         $circuit = app(DossierService::class);
-        $circuit->soumettre($t);
-        $circuit->verifier($t->refresh());
-        $circuit->valider($t->refresh(), $directeur);
+        $circuit->etablir($t, $agent ?? $this->utilisateur('agent_saisie'));
+        $circuit->decider($t->refresh(), true);
 
         return $t->refresh();
     }

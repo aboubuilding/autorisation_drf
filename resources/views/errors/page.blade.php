@@ -6,6 +6,7 @@
     <title>{{ $titre }} — DRF Gestion</title>
     <link rel="stylesheet" href="{{ asset('app/assets/css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/drf-brand.css') }}">
+    @include('layouts.police')
 </head>
 <body class="d-flex align-items-center justify-content-center min-vh-100 text-center p-3">
     <main>

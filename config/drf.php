@@ -13,7 +13,22 @@ return [
         'service_account' => env('GOOGLE_DRIVE_SERVICE_ACCOUNT'),
         'folder_id' => env('GOOGLE_DRIVE_FOLDER_ID'),
     ],
-    'version' => '1.0.0',
+    // Nom abrégé affiché dans le bandeau et le pied de page de l'application
+    'ministere_court' => 'Ministère de l’Environnement et des Ressources forestières',
+    'version' => '1.0.4',
     'renouvellement_origine_obligatoire' => false,
     'decret_coupe' => 'Décret N°2021-083/PR du 11 août 2021 portant interdiction de l’exportation des produits forestiers sous forme brute ou semi-brute',
+    // Préfectures du Togo et leur région administrative : sert à reconnaître la préfecture citée dans un acte et à
+    // proposer les directions préfectorales (DirectionService). Liste modifiable ici sans toucher au code.
+    'prefectures' => [
+        'Golfe' => 'Maritime', 'Agoè-Nyivé' => 'Maritime', 'Zio' => 'Maritime', 'Avé' => 'Maritime', 'Yoto' => 'Maritime',
+        'Vo' => 'Maritime', 'Lacs' => 'Maritime', 'Bas-Mono' => 'Maritime',
+        'Ogou' => 'Plateaux', 'Anié' => 'Plateaux', 'Est-Mono' => 'Plateaux', 'Moyen-Mono' => 'Plateaux', 'Haho' => 'Plateaux',
+        'Amou' => 'Plateaux', 'Wawa' => 'Plateaux', 'Danyi' => 'Plateaux', 'Kloto' => 'Plateaux', 'Agou' => 'Plateaux',
+        'Kpélé' => 'Plateaux', 'Akébou' => 'Plateaux',
+        'Tchaoudjo' => 'Centrale', 'Tchamba' => 'Centrale', 'Sotouboua' => 'Centrale', 'Blitta' => 'Centrale', 'Mô' => 'Centrale',
+        'Kozah' => 'Kara', 'Binah' => 'Kara', 'Doufelgou' => 'Kara', 'Kéran' => 'Kara', 'Dankpen' => 'Kara', 'Bassar' => 'Kara', 'Assoli' => 'Kara',
+        'Tône' => 'Savanes', 'Cinkassé' => 'Savanes', 'Kpendjal' => 'Savanes', 'Kpendjal-Ouest' => 'Savanes', 'Oti' => 'Savanes',
+        'Oti-Sud' => 'Savanes', 'Tandjouaré' => 'Savanes',
+    ],
 ];

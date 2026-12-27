@@ -41,8 +41,8 @@ class DocumentsTest extends TestCase
         $t = $depot->regulariser($doc, $data, $agent);
 
         $this->assertSame([SourceDonnee::Regularise, '0040 BN/DRF/DADRF', 2026], [$t->source, $t->numero_complet, $t->annee]);
-        $disque->assertExists(['TRANSPORT_PLANCHES_CHEVRONS/2026/TRANSPORT_PLANCHES_CHEVRONS-2026-0040.pdf',
-            'TRANSPORT_PLANCHES_CHEVRONS/2026/TRANSPORT_PLANCHES_CHEVRONS-2026-0040.json']);
+        $disque->assertExists(['TRANSPORTS/TRANSPORT_PLANCHES_CHEVRONS/2026/TRANSPORT_PLANCHES_CHEVRONS-2026-0040.pdf',
+            'TRANSPORTS/TRANSPORT_PLANCHES_CHEVRONS/2026/TRANSPORT_PLANCHES_CHEVRONS-2026-0040.json']);
         // Le compteur reprend après le numéro saisi
         $this->travelTo('2026-06-01');
         $this->assertSame(41, $this->valider($this->brouillon($source, ['PLANCHE_BB_5M' => 1]))->numero_seq);
@@ -67,7 +67,7 @@ class DocumentsTest extends TestCase
         $disque = Storage::disk('archive');
         $disque->delete($a->chemin_archive);
         $disque->put($c->chemin_archive, 'modifié');
-        $disque->put('TRANSPORT_PLANCHES_CHEVRONS/2026/inconnu.json', json_encode(['uuid' => 'x']));
+        $disque->put('TRANSPORTS/TRANSPORT_PLANCHES_CHEVRONS/2026/inconnu.json', json_encode(['uuid' => 'x']));
         $b->forceFill(['numero_seq' => null])->saveQuietly();
         $service->executer();
 

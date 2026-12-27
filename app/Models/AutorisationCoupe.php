@@ -23,6 +23,12 @@ class AutorisationCoupe extends Model
         return ['donnees' => 'array', 'plantation_privee' => 'boolean', 'volume_m3' => 'decimal:3', 'superficie_ha' => 'decimal:2'];
     }
 
+    /** Direction préfectorale de rattachement. */
+    public function direction()
+    {
+        return $this->belongsTo(StructureSuivi::class, 'direction_id');
+    }
+
     public function beneficiaire()
     {
         return $this->belongsTo(Operateur::class, 'beneficiaire_id');

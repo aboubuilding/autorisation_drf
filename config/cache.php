@@ -131,6 +131,8 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    // Seulement des conteneurs de données (chiffres du Drive mis en cache, App\Support\CacheDrive) : ni l'une ni l'autre
+    // de ces classes n'exécute de code à la désérialisation
+    'serializable_classes' => [\Illuminate\Support\Collection::class, \stdClass::class],
 
 ];

@@ -21,11 +21,15 @@
 </x-carte>
 <x-carte titre="Exécutions passées">
     <x-table-drf :lignes="$executions" vide="Aucune exécution.">
-        <x-slot:entetes><th>Début</th><th>Dossier</th><th class="text-end">Lus</th><th class="text-end">Importés</th><th class="text-end">Ignorés</th><th>Erreurs</th><th></th></x-slot:entetes>
+        <x-slot:entetes><th>Début</th><th>Dossier</th><th>Fichiers</th><th>Erreurs</th><th class="text-end">Actions</th></x-slot:entetes>
         @foreach ($executions as $e)
-            <tr><td>{{ $e->debut_le->format('d/m/Y H:i') }}</td><td class="text-break">{{ $e->dossier }}</td><td class="text-end">{{ $e->fichiers_lus }}</td><td class="text-end">{{ $e->importes }}</td><td class="text-end">{{ $e->ignores }}</td>
+            <tr><td>{{ $e->debut_le->format('d/m/Y H:i') }}</td><td class="text-break">{{ $e->dossier }}</td><td>{{ $e->fichiers_lus }} lus<div class="sous-texte">{{ $e->importes }} importés · {{ $e->ignores }} ignorés</div></td>
                 <td>@if ($e->erreurs)<details><summary>{{ count($e->erreurs) }} erreur(s)</summary>@foreach ($e->erreurs as $x)<div class="sous-texte">{{ basename($x['fichier']) }} : {{ $x['message'] }}</div>@endforeach</details>@else 0 @endif</td>
-                <td class="text-end">@if ($e->erreurs)<button class="btn btn-sm btn-outline-warning" data-action-url="{{ route('statistiques.consolidation.lancer', ['execution' => $e->id]) }}">Relancer les erreurs</button>@endif</td></tr>
+                <td class="text-end">
+                <x-actions>
+                    @if ($e->erreurs)<li><button type="button" class="dropdown-item" data-action-url="{{ route('statistiques.consolidation.lancer', ['execution' => $e->id]) }}"><i class="fas fa-rotate fa-fw me-2"></i>Relancer les erreurs</button></li>@endif
+                </x-actions>
+            </td></tr>
         @endforeach
     </x-table-drf>
 </x-carte>

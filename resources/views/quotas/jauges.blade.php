@@ -1,5 +1,5 @@
 <x-table-drf :actions="false" :lignes="$situation">
-    <x-slot:entetes><th>Produit</th><th class="text-end">Autorisé</th><th class="text-end">Transporté</th><th class="text-end">Restant</th><th>Consommation</th></x-slot:entetes>
+    <x-slot:entetes><th>Produit</th><th class="text-end">Quota</th><th class="text-end">Transporté</th><th class="text-end">Restant</th><th>Consommation</th></x-slot:entetes>
     @foreach ($situation as $p)
         @php
             $pc = $p['total'] > 0 ? round($p['deja'] * 100 / $p['total']) : 0;

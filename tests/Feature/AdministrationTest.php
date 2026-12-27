@@ -32,7 +32,7 @@ class AdministrationTest extends TestCase
         $this->get(route('administration.modeles'))->assertOk()->assertSee('m.html');
 
         $valeurs = ['poste_code' => 'POSTE-02', 'mode' => 'poste', 'archive_driver' => 'local', 'inbox_scan_minutes' => 7, 'depot_taille_max_mo' => 15,
-            'archive_dossier_classement' => 0, 'archive_docx' => 0, 'validation_chef' => 0, 'validite_jours_defaut' => 7, 'seuil_alerte_quota' => 20,
+            'archive_dossier_classement' => 0, 'archive_docx' => 0, 'validite_jours_defaut' => 7, 'seuil_alerte_quota' => 20,
             'seuil_alerte_mode' => 'pourcentage', 'reprise_seuil_auto' => 101, 'ville' => 'Lomé'];
         $this->postJson(route('administration.parametres.enregistrer'), $valeurs)->assertOk();
         $this->assertSame('20', Parametre::valeur('seuil_alerte_quota'));

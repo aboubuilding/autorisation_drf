@@ -1,9 +1,10 @@
 @extends('layouts.app')
-@section('titre', 'Suivi des quotas')
+@section('titre', 'Suivi des quotas par autorisation d’importation')
 @section('icone', 'fa-gauge')
-@section('fil', 'Importations et quittances')
+@section('fil', 'Importations et quotas')
 @section('contenu')
     <x-filtres>
+        <x-filtre nom="q" label="Importation (référence)" />
         <x-filtre nom="operateur" label="Opérateur" :options="$operateurs" />
         <x-filtre nom="type" label="Type" :options="$types" />
         <x-filtre nom="alerte" label="Restant" :options="['1' => 'Sous le seuil']" />

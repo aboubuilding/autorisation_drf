@@ -8,7 +8,7 @@ use App\Models\{AutorisationCoupe, JournalAudit, Signataire, Transport, User};
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-/** Circuit commun aux deux familles : brouillon → à vérifier → validé → imprimé, ou annulé (RG07). */
+/** Commun aux deux familles : brouillon → établie → imprimée (ou annulée), puis décision « validé / non validé ». */
 class DossierService
 {
     public function __construct(private NumerotationService $numerotation, private ArchiveService $archive) {}
@@ -19,41 +19,13 @@ class DossierService
         return app($dossier instanceof Transport ? TransportService::class : CoupeService::class);
     }
 
-    public function soumettre(Transport|AutorisationCoupe $d): void
-    {
-        $this->exiger($d, [StatutDossier::Brouillon], 'Seul un brouillon peut être soumis à vérification.');
-        $this->controler($d);
-        $d->update(['statut' => StatutDossier::AVerifier, 'verifie' => false]);
-        AuditService::noter('soumission', $d);
-    }
-
-    public function verifier(Transport|AutorisationCoupe $d, ?string $commentaire = null): void
-    {
-        $this->exiger($d, [StatutDossier::AVerifier], 'Le dossier n’est pas à vérifier.');
-        $this->controler($d);
-        $d->update(['verifie' => true]);
-        AuditService::noter('verification', $d, null, ['commentaire' => $commentaire]);
-    }
-
-    public function renvoyer(Transport|AutorisationCoupe $d, string $motif): void
-    {
-        $this->exiger($d, [StatutDossier::AVerifier], 'Seul un dossier à vérifier peut être renvoyé en brouillon.');
-        $d->update(['statut' => StatutDossier::Brouillon, 'verifie' => false]);
-        AuditService::noter('renvoi', $d, null, ['commentaire' => $motif]);
-    }
-
-    /** Validation : contrôles, instantané du quota, numéro, signature, puis PDF et archivage. */
-    public function valider(Transport|AutorisationCoupe $d, User $user, ?string $dateSignature = null): void
+    /** Établissement : contrôles, instantané du quota, numéro, signataire, puis PDF et archivage. */
+    public function etablir(Transport|AutorisationCoupe $d, User $user, ?string $dateSignature = null): void
     {
         DB::transaction(function () use ($d, $user, $dateSignature) {
             $d->newQuery()->whereKey($d->getKey())->lockForUpdate()->first();
             $d->refresh();
-            $deux = $d->type->niveaux_validation === 2;
-            $this->exiger($d, $deux ? [StatutDossier::AVerifier] : [StatutDossier::Brouillon, StatutDossier::AVerifier],
-                $deux ? 'Ce type exige une vérification avant validation.' : 'Ce dossier ne peut plus être validé.');
-            if ($deux && ! $d->verifie) {
-                throw new RegleMetier('Le dossier doit d’abord être marqué vérifié.');
-            }
+            $this->exiger($d, [StatutDossier::Brouillon], 'Seul un brouillon peut être établi.');
             $regles = $this->regles($d);
             $regles->verrouiller($d);
             $this->controler($d);
@@ -69,11 +41,61 @@ class DossierService
                 'signataire_id' => $signataire->id, 'valide_par' => $user->id, 'valide_le' => now(),
             ])->save();
             $regles->apresChangement($d);
-            AuditService::noter('validation', $d, null, ['numero' => $d->numero_complet]);
+            AuditService::noter('etablissement', $d, null, ['numero' => $d->numero_complet]);
         }, 5);
 
-        // Hors transaction : un échec du Drive n'annule pas la validation (RG13)
+        // Hors transaction : un échec du Drive n'annule pas l'établissement (RG13)
         $this->archive->archiverSansEchec($d->refresh());
+    }
+
+    /** Après impression : le dossier a-t-il été validé ? Seuls les validés sont comptés ; modifiable en cas d’erreur. */
+    public function decider(Transport|AutorisationCoupe $d, bool $valide): void
+    {
+        DB::transaction(function () use ($d, $valide) {
+            $d->newQuery()->whereKey($d->getKey())->lockForUpdate()->first();
+            $d->refresh();
+            $this->exiger($d, [StatutDossier::Valide, StatutDossier::Imprime], 'La décision se prend sur une autorisation établie.');
+            $regles = $this->regles($d);
+            $regles->verrouiller($d);
+            // Repasser de « non validé » à « validé » reprend du quota : on vérifie qu'il en reste
+            if ($valide && $d->dossier_valide === false && $d instanceof Transport && $d->type->suivi_quota && $d->dossierSource) {
+                $erreurs = app(QuotaService::class)->depassements($d->dossierSource, $d->lignes()->pluck('quantite', 'produit_id')->all(), $d->id);
+                if ($erreurs) {
+                    throw RegleMetier::liste($erreurs);
+                }
+            }
+            $avant = $d->dossier_valide;
+            $d->update(['dossier_valide' => $valide]);
+            $regles->apresChangement($d);
+            AuditService::noter('decision', $d, ['dossier_valide' => $avant], ['dossier_valide' => $valide]);
+        }, 5);
+        $this->archive->archiverSansEchec($d->refresh());
+    }
+
+    /**
+     * Numéro d'un ancien document repris, renseigné (ou corrigé) après coup par un utilisateur autorisé. Le numéro
+     * doit être libre pour l'année ; le compteur est avancé s'il le faut ; les fichiers archivés sont renommés.
+     */
+    public function renseignerNumero(Transport|AutorisationCoupe $d, int $numero): void
+    {
+        DB::transaction(function () use ($d, $numero) {
+            $d->newQuery()->whereKey($d->getKey())->lockForUpdate()->first();
+            $d->refresh()->loadMissing('type');
+            $this->exiger($d, [StatutDossier::Valide, StatutDossier::Imprime], 'Le numéro se renseigne sur une autorisation enregistrée.');
+            if ($d->source !== SourceDonnee::Importe) {
+                throw new RegleMetier('Le numéro d’une autorisation établie par l’application ne se modifie pas.');
+            }
+            $complet = $this->numerotation->formater($d->type, $numero);
+            if ($d->newQuery()->withTrashed()->where('annee', $d->annee)->where('numero_complet', $complet)->whereKeyNot($d->getKey())->exists()) {
+                throw new RegleMetier("Le numéro $complet est déjà attribué pour {$d->annee}.");
+            }
+            $ancienneBase = $this->archive->cheminBase($d);
+            $avant = $d->numero_complet;
+            $d->update(['numero_seq' => $numero, 'numero_complet' => $complet]);
+            $this->numerotation->positionner($d->type, $d->annee, $numero);
+            $this->archive->renommer($d, $ancienneBase);
+            AuditService::noter('numero', $d, ['numero' => $avant], ['numero' => $complet]);
+        }, 5);
     }
 
     /** Annulation motivée : quota libéré, numéro conservé, JSON archivé mis à jour (RG09). */
@@ -85,7 +107,7 @@ class DossierService
         DB::transaction(function () use ($d, $user, $motif) {
             $d->newQuery()->whereKey($d->getKey())->lockForUpdate()->first();
             $d->refresh();
-            $this->exiger($d, [StatutDossier::Valide, StatutDossier::Imprime], 'Seule une autorisation validée peut être annulée.');
+            $this->exiger($d, [StatutDossier::Valide, StatutDossier::Imprime], 'Seule une autorisation établie peut être annulée.');
             $this->regles($d)->verrouiller($d);
             $d->update(['statut' => StatutDossier::Annule, 'motif_annulation' => $motif, 'annule_par' => $user->id, 'annule_le' => now()]);
             $this->regles($d)->apresChangement($d);
@@ -97,15 +119,39 @@ class DossierService
     /** Chaque impression et réimpression est comptée et tracée (RG11). */
     public function imprimer(Transport|AutorisationCoupe $d, string $mode = 'complet'): void
     {
-        $this->exiger($d, [StatutDossier::Valide, StatutDossier::Imprime], 'Seule une autorisation validée peut être imprimée.');
+        $this->exiger($d, [StatutDossier::Valide, StatutDossier::Imprime], 'Seule une autorisation établie peut être imprimée.');
         $d->update(['statut' => StatutDossier::Imprime, 'nb_impressions' => $d->nb_impressions + 1, 'derniere_impression_le' => now()]);
         AuditService::noter('impression', $d, null, ['mode' => $mode, 'numero_impression' => $d->nb_impressions]);
     }
 
-    public function supprimerBrouillon(Transport|AutorisationCoupe $d): void
+    /**
+     * Suppression. Un dossier établi est retiré des listes, des statistiques et du quota ; son numéro n'est pas
+     * réattribué et le JSON archivé le signale comme supprimé (la consolidation ne le recrée pas).
+     */
+    public function supprimer(Transport|AutorisationCoupe $d, ?string $motif = null): void
     {
-        $this->exiger($d, [StatutDossier::Brouillon], 'Seul un brouillon peut être abandonné.');
-        $d->delete();
+        if ($d->statut === StatutDossier::Brouillon) {
+            $d->delete();
+
+            return;
+        }
+        if (trim((string) $motif) === '') {
+            throw new RegleMetier('Le motif de la suppression est obligatoire.');
+        }
+        DB::transaction(function () use ($d, $motif) {
+            $d->newQuery()->whereKey($d->getKey())->lockForUpdate()->first();
+            $d->refresh();
+            $regles = $this->regles($d);
+            $regles->verrouiller($d);
+            $d->delete();
+            $regles->apresChangement($d);
+            AuditService::noter('suppression_dossier', $d, null, ['numero' => $d->numero_complet, 'motif' => $motif]);
+        }, 5);
+        try {
+            $this->archive->ecrireJson($d->loadMissing('type'));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** Historique des commentaires et des actions du dossier. */

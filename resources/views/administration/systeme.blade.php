@@ -16,9 +16,13 @@
 </div>
 <div class="row">
     <div class="col-lg-7"><x-carte titre="Sauvegardes">
-        <table class="table table-sm"><thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th></th></tr></thead><tbody>
+        <table class="table table-sm"><thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th class="text-end">Actions</th></tr></thead><tbody>
             @forelse ($sauvegardes as $s)<tr><td>{{ $s['nom'] }}</td><td>{{ date('d/m/Y H:i', $s['date']) }}</td><td>{{ \App\Support\Format::taille($s['taille']) }}</td>
-                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ route('administration.systeme.telecharger', $s['nom']) }}">Télécharger</a></td></tr>
+                <td class="text-end">
+                <x-actions>
+                    <li><a class="dropdown-item" href="{{ route('administration.systeme.telecharger', $s['nom']) }}"><i class="fas fa-download fa-fw me-2"></i>Télécharger</a></li>
+                </x-actions>
+            </td></tr>
             @empty<tr><td colspan="4" class="drf-vide">Aucune sauvegarde.</td></tr>@endforelse
         </tbody></table>
     </x-carte></div>

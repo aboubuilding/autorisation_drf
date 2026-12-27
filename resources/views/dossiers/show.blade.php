@@ -2,14 +2,17 @@
 @php $f = $d->famille(); $cle = [$f, $d->id]; @endphp
 @section('titre', $d->libelleNumero())
 @section('icone', $f === 'transport' ? 'fa-truck' : 'fa-tree')
-@section('fil', $f === 'transport' ? 'Autorisations de transport' : 'Coupe et dégagement')
+@section('fil', $f === 'transport' ? 'Autorisations de transport' : 'Autorisations de coupe')
 @section('actions')
     <x-badge-statut :statut="$d->statut" class="align-self-center" />
-    @if ($d->verifie && $d->statut->value === 'a_verifier')<span class="badge text-bg-info align-self-center">Vérifié, à valider</span>@endif
+    <x-badge-decision :dossier="$d" class="align-self-center" />
     @if ($d->estExpire())<span class="badge text-bg-danger align-self-center">Expirée</span>@endif
 @endsection
 @section('contenu')
     <div class="mb-3">@include('dossiers.actions')</div>
+    @can('decider', $d)
+        @if ($d->dossier_valide === null)<div class="alert alert-info">Indiquez avec les boutons ci-dessus si ce dossier a été validé. Tant que ce n’est pas fait, il n’est pas compté dans les statistiques.</div>@endif
+    @endcan
     @if ($erreurs)
         <div class="alert alert-warning"><strong>Erreurs bloquantes</strong><ul class="mb-0">@foreach ($erreurs as $e)<li>{{ $e }}</li>@endforeach</ul></div>
     @endif
@@ -17,10 +20,24 @@
         <div class="col-xl-5">
             <x-carte titre="Résumé" icone="fa-circle-info">@include('dossiers.resume')</x-carte>
 
-            @if ($d->numero_seq)
+            @if ($d->estEmis())
+                <x-carte titre="Statut administratif" icone="fa-scale-balanced">
+                    <p><x-badge-decision :dossier="$d" /> @if ($d->dossier_valide === false)<span class="sous-texte">Conservé, non compté dans les statistiques.</span>@endif</p>
+                    @php $historique = $d->invalidations()->with('auteur')->get(); @endphp
+                    @if ($historique->isNotEmpty())
+                        <ul class="list-unstyled mb-0">
+                            @foreach ($historique as $i)
+                                <li class="mb-2"><strong>{{ \App\Models\Invalidation::ACTIONS[$i->action] ?? $i->action }}</strong> le {{ $i->created_at->format('d/m/Y H:i') }} par {{ $i->auteur?->name }}@if ($i->motif)<div class="sous-texte">{{ $i->motif }}</div>@endif</li>
+                            @endforeach
+                        </ul>
+                    @else<p class="drf-vide mb-0">Aucune invalidation.</p>@endif
+                </x-carte>
+            @endif
+
+            @if ($d->estEmis())
                 <x-carte titre="Impression et archivage" icone="fa-print">
                     <dl class="drf-fiche">
-                        <dt>Numéro</dt><dd>{{ $d->numero_complet }}</dd>
+                        <dt>Numéro</dt><dd>{{ $d->libelle_numero }}</dd>
                         <dt>Date de signature</dt><dd>@date($d->date_signature)</dd>
                         <dt>Date d’expiration</dt><dd>@date($d->date_expiration)</dd>
                         <dt>Impressions</dt><dd><span id="nb-impressions">{{ $d->nb_impressions }}</span>@if ($d->derniere_impression_le) — dernière le {{ $d->derniere_impression_le->format('d/m/Y H:i') }}@endif</dd>
@@ -62,7 +79,20 @@
                 </x-carte>
             @endif
             <x-carte titre="Aperçu du document" icone="fa-file-pdf">
+                @if ($d->documentOrigine())
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="sous-texte">Document repris : le fichier d’origine est conservé tel quel.</span>
+                        <a class="btn btn-sm btn-outline-primary ms-auto" href="{{ route('dossiers.pdf', $cle) }}"><i class="fas fa-file-word"></i> Télécharger le document d’origine</a>
+                    </div>
+                    @if (\App\Services\ApercuDocument::prevoit(pathinfo($d->chemin_archive, PATHINFO_EXTENSION)))
+                        <iframe class="apercu" title="Aperçu du document d’origine" sandbox src="{{ route('dossiers.apercu', $cle) }}"></iframe>
+                    @endif
+                @else
+                @unless ($d->numero_seq)
+                    <a class="btn btn-outline-primary mb-2" href="{{ route('dossiers.pdf', $cle) }}?telecharger=1"><i class="fas fa-file-pdf"></i> Télécharger le PDF (brouillon)</a>
+                @endunless
                 <iframe class="apercu" id="apercu" title="Aperçu du document" src="{{ route('dossiers.pdf', $cle) }}"></iframe>
+                @endif
             </x-carte>
         </div>
     </div>
@@ -83,6 +113,11 @@ $(function () {
             })
             .fail(APP.erreur).always(() => $b.prop('disabled', false));
     });
+    // Arrivée depuis « Établir et imprimer »
+    if (new URLSearchParams(location.search).has('imprimer')) {
+        history.replaceState(null, '', location.pathname);
+        $('[data-imprimer="complet"]').trigger('click');
+    }
 });
 </script>
 @endpush

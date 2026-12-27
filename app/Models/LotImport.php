@@ -16,7 +16,7 @@ class LotImport extends Model
 
     protected function casts(): array
     {
-        return ['debut_le' => 'datetime', 'fin_le' => 'datetime'];
+        return ['dossier_valide' => 'boolean', 'debut_le' => 'datetime', 'fin_le' => 'datetime'];
     }
 
     public function lanceur()
@@ -26,6 +26,7 @@ class LotImport extends Model
 
     public function elements()
     {
-        return $this->hasMany(ElementImport::class, 'lot_id');
+        // chaperone : chaque élément chargé connaît déjà son lot (pas de requête par élément)
+        return $this->hasMany(ElementImport::class, 'lot_id')->chaperone();
     }
 }

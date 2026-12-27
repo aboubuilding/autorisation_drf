@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('titre', $a ? 'Modifier le brouillon n° '.$a->id : 'Nouvelle autorisation de coupe ou de dégagement')
 @section('icone', 'fa-tree')
-@section('fil', 'Coupe et dégagement')
+@section('fil', 'Autorisations de coupe')
 @php
     $lignesEssences = $a ? $a->essences->map->only(['essence_id', 'nb_pieds', 'volume_m3'])->all() : [[]];
     $refs = $a ? $a->references->map(fn ($r) => ['nature' => $r->nature->value, 'numero' => $r->numero, 'date_reference' => $r->date_reference?->toDateString(), 'structure_emettrice_id' => $r->structure_emettrice_id, 'avis' => $r->avis])->all() : [['nature' => 'demande']];
@@ -16,7 +16,7 @@
             <div class="col-md-6 mb-3"><label class="form-label" for="type">Type <span class="drf-requis">*</span></label>
                 <select class="form-select" id="type" name="type_autorisation_id" required>
                     <option value="">— Choisir —</option>
-                    @foreach ($types as $ty)<option value="{{ $ty->id }}" @selected($a?->type_autorisation_id == $ty->id) data-niveaux="{{ $ty->niveaux_validation }}" data-renouvellement="{{ $ty->champ('renouvellement') ? 1 : 0 }}" data-classement="{{ $ty->classement }}">{{ $ty->libelle }}</option>@endforeach
+                    @foreach ($types as $ty)<option value="{{ $ty->id }}" @selected(($a?->type_autorisation_id ?? request()->integer('type')) == $ty->id) data-renouvellement="{{ $ty->champ('renouvellement') ? 1 : 0 }}" data-classement="{{ $ty->classement }}">{{ $ty->libelle }}</option>@endforeach
                 </select></div>
             <x-champ nom="classement" label="Classement" type="select" :options="['BN' => 'BN', 'Teck' => 'Teck']" :valeur="$a?->donnees['classement'] ?? null" id="classement" />
             <div class="col-12" id="bloc-origine">
@@ -63,6 +63,7 @@
             <x-champ nom="commune" label="Commune" :valeur="$a?->commune" col="col-md-4" />
             <x-champ nom="prefecture" label="Préfecture" :valeur="$a?->prefecture" col="col-md-4" />
             <x-champ nom="region" label="Région" :valeur="$a?->region" col="col-md-4" />
+            <x-champ nom="direction_id" label="Direction préfectorale" type="select" :options="\App\Models\StructureSuivi::where('nature', 'direction_prefectorale')->where('actif', true)->orderBy('prefecture')->pluck('intitule', 'id')->all()" :valeur="$a?->direction_id" col="col-md-4" aide="Laissée vide : celle de la préfecture saisie." />
             <x-champ nom="plantation_privee" label="Plantation privée" type="checkbox" :valeur="$a?->plantation_privee" col="col-md-4" />
         </div>
     </x-carte>
@@ -73,7 +74,10 @@
         <button type="button" class="btn btn-outline-secondary" id="precedent"><i class="fas fa-arrow-left"></i> Précédent</button>
         <button type="button" class="btn btn-primary" id="suivant">Suivant <i class="fas fa-arrow-right"></i></button>
         <button type="submit" class="btn btn-outline-primary" name="suite" value="brouillon">Enregistrer en brouillon</button>
-        <button type="submit" class="btn btn-success final" name="suite" value="soumettre" data-niveaux="2">Soumettre à vérification</button>
+        @can('dossier.decider')
+            <button type="submit" class="btn btn-success final" name="suite" value="valider" data-confirmer="Enregistrer et valider ? Le numéro sera attribué et le dossier compté."><i class="fas fa-check"></i> Enregistrer et valider</button>
+        @endcan
+        <button type="submit" class="btn btn-outline-success final" name="suite" value="imprimer" data-confirmer="Établir et imprimer ? Le numéro sera attribué et le document ne sera plus modifiable."><i class="fas fa-print"></i> Enregistrer et imprimer</button>
         <a class="btn btn-link text-danger" href="{{ route('coupes.index') }}">Abandonner la saisie</a>
     </div>
 </form>
@@ -89,6 +93,6 @@
 </x-modale>
 @endsection
 @push('scripts')
-<script src="{{ asset('js/assistant.js') }}?v={{ config('drf.version') }}"></script>
+<script src="{{ asset('js/assistant.js') }}?v={{ filemtime(public_path('js/assistant.js')) }}"></script>
 <script>ASSISTANT.coupe({ urlRecap: @json(route('coupes.recapitulatif')) });</script>
 @endpush

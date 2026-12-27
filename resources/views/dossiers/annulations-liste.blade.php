@@ -1,14 +1,14 @@
 <x-table-drf :lignes="$lignes" vide="Aucune annulation.">
-    <x-slot:entetes><th>Numéro</th><th>Type</th><th>Motif</th><th>Auteur</th><th>Date</th><th>Quantités rendues au quota</th><th class="text-end">Actions</th></x-slot:entetes>
+    <x-slot:entetes><th>Numéro</th><th>Motif</th><th>Annulée par</th><th>Quantités rendues au quota</th><th class="text-end">Actions</th></x-slot:entetes>
     @foreach ($lignes as $d)
         <tr>
-            <td>{{ $d->numero_complet }}</td><td>{{ $d->type->libelle }}</td><td>{{ $d->motif_annulation }}</td><td>{{ $d->annulateur?->name }}</td><td>@date($d->annule_le)</td>
+            <td>{{ $d->libelle_numero }}<div class="sous-texte">{{ $d->type->libelle }}</div></td><td>{{ $d->motif_annulation }}</td><td>{{ $d->annulateur?->name }}<div class="sous-texte">@date($d->annule_le)</div></td>
             <td>{{ $d->famille() === 'transport' ? $d->lignes->where('quantite', '>', 0)->map(fn ($l) => $l->quantite.' '.$l->produit->libelle_court)->implode(', ') : '—' }}</td>
-            <td class="text-end text-nowrap">
-                <a class="btn btn-sm btn-outline-secondary" href="{{ route($d->famille() === 'transport' ? 'transports.show' : 'coupes.show', $d) }}" title="Détail"><i class="fas fa-eye"></i></a>
-                @if ($d->famille() === 'transport')
-                    @can('create', \App\Models\Transport::class)<button class="btn btn-sm btn-outline-primary" data-action-url="{{ route('transports.dupliquer', $d) }}" title="Nouveau transport à partir de celui-ci"><i class="fas fa-copy"></i></button>@endcan
-                @endif
+            <td class="text-end">
+                <x-actions>
+                    <li><a class="dropdown-item" href="{{ route($d->famille() === 'transport' ? 'transports.show' : 'coupes.show', $d) }}"><i class="fas fa-eye fa-fw me-2"></i>Détail</a></li>
+                    @if ($d->famille() === 'transport') @can('create', \App\Models\Transport::class)<li><button type="button" class="dropdown-item" data-action-url="{{ route('transports.dupliquer', $d) }}"><i class="fas fa-copy fa-fw me-2"></i>Nouveau transport à partir de celui-ci</button></li>@endcan @endif
+                </x-actions>
             </td>
         </tr>
     @endforeach

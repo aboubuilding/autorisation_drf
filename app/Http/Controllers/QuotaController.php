@@ -31,7 +31,7 @@ class QuotaController extends Controller
     {
         $this->authorize('view', $source);
         $lignes = $this->quota->situation($source)->map(fn ($s) => ['Solde', $s['produit']->libelle_court, $s['total'], $s['deja'], $s['restant']])->values();
-        foreach ($source->transports()->emis()->with('lignes.produit')->orderBy('valide_le')->get() as $t) {
+        foreach ($source->transports()->engagentQuota()->with('lignes.produit')->orderBy('valide_le')->get() as $t) {
             foreach ($t->lignes->where('quantite', '>', 0) as $l) {
                 $lignes->push([$t->numero_complet.' du '.Format::date($t->date_signature), $l->produit->libelle_court, '', (int) $l->quantite, '']);
             }

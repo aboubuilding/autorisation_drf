@@ -2,6 +2,7 @@
 
 namespace App\Services\Reprise;
 
+use App\Services\DossierService;
 use App\Enums\{SourceDonnee, StatutDossier, StatutElement};
 use App\Exceptions\RegleMetier;
 use App\Models\{AutorisationCoupe, AutorisationSource, CompteurNumero, ElementImport, FichierArchive, LotImport, Operateur, Parametre, Produit, Quittance, Transport, TypeAutorisation, User};
@@ -15,21 +16,32 @@ class RepriseService
     public const HISTORIQUE = '_HISTORIQUE_ORIGINAUX';
 
     public function __construct(private ArchiveService $archive, private LecteurWord $lecteur, private ExtracteurService $extracteur,
-        private LibreOffice $office, private NumerotationService $numerotation, private QuotaService $quota) {}
+        private LibreOffice $office, private NumerotationService $numerotation, private QuotaService $quota,
+        private \App\Services\LiaisonService $liaisons) {}
 
     /** Dossiers de l'arborescence proposables comme source. */
     public function dossiers(): array
     {
-        $liste = collect($this->archive->disque()->allDirectories())
-            ->reject(fn ($d) => str_starts_with($d, '_') && ! str_starts_with($d, '_ANCIENS'))->sort()->values();
+        // Parcours de toute l'arborescence du Drive (long) : gardé dix minutes
+        return \Illuminate\Support\Facades\Cache::remember('reprise.dossiers', 600, function () {
+            $liste = collect($this->archive->disque()->allDirectories())
+                ->reject(fn ($d) => str_starts_with($d, '_') && ! str_starts_with($d, '_ANCIENS'))->sort()->values();
 
-        return $liste->combine($liste)->all();
+            return $liste->combine($liste)->all();
+        });
+    }
+
+    /** @return string[] */
+    private function fichiers(string $dossier): array
+    {
+        return array_values(array_filter($this->archive->disque()->allFiles($dossier),
+            fn ($f) => ! str_starts_with(basename($f), '~') && ! str_ends_with(strtolower($f), '.tmp')));
     }
 
     public function compter(string $dossier): array
     {
-        $ext = collect($this->archive->disque()->allFiles($dossier))->countBy(fn ($f) => match (strtolower(pathinfo($f, PATHINFO_EXTENSION))) {
-            'doc' => '.doc', 'docx' => '.docx', default => 'autres',
+        $ext = collect($this->fichiers($dossier))->countBy(fn ($f) => match (strtolower(pathinfo($f, PATHINFO_EXTENSION))) {
+            'doc' => '.doc', 'docx', 'docm' => '.docx', default => 'autres',
         });
 
         return ['.doc' => $ext['.doc'] ?? 0, '.docx' => $ext['.docx'] ?? 0, 'autres' => $ext['autres'] ?? 0];
@@ -39,34 +51,59 @@ class RepriseService
     public function inventorier(string $dossier, array $options, User $user): LotImport
     {
         $disque = $this->archive->disque();
-        $fichiers = $disque->allFiles($dossier);
+        $fichiers = $this->fichiers($dossier);
         if (! $fichiers) {
             throw new RegleMetier('Aucun fichier dans ce dossier.');
         }
         $lot = LotImport::create(['dossier_source' => $dossier, 'lance_par' => $user->id, 'debut_le' => now(), 'statut' => 'inventaire']);
         $doublons = [];
         foreach ($fichiers as $chemin) {
-            $contenu = $disque->get($chemin);
-            $sha = hash('sha256', $contenu);
-            if ($lot->elements()->where('sha256', $sha)->exists()) {
-                $doublons[] = $chemin;
-
-                continue;
-            }
-            $ext = mb_substr(strtolower(pathinfo($chemin, PATHINFO_EXTENSION)), 0, 10);
-            $disque->put(self::HISTORIQUE."/lot-{$lot->id}/$chemin", $contenu);
-            $dejaRepris = ElementImport::where('sha256', $sha)->where('statut', 'valide')->exists();
-            $lisible = in_array($ext, ['doc', 'docx'], true);
-            $lot->elements()->create([
-                'chemin' => $chemin, 'nom_fichier' => basename($chemin), 'extension' => $ext, 'sha256' => $sha,
-                'statut' => $dejaRepris ? StatutElement::Doublon : ($lisible ? StatutElement::AAnalyser : StatutElement::Rejete),
-                'message_erreur' => $dejaRepris ? 'Fichier déjà repris dans un lot précédent.' : ($lisible ? null : 'Format non lu (ni .doc ni .docx).'),
-            ]);
+            $this->ajouterElement($lot, $chemin, $disque->get($chemin), $doublons);
         }
         $lot->update(['notes' => json_encode($options + ['doublons_exacts' => $doublons], JSON_UNESCAPED_UNICODE)]);
         $this->actualiser($lot);
 
         return $lot;
+    }
+
+    /** Lot alimenté fichier par fichier depuis un dossier surveillé, hors de l'arborescence des archives. */
+    public function ouvrirLot(string $libelle, User $user): LotImport
+    {
+        return LotImport::create(['dossier_source' => mb_substr($libelle, 0, 255), 'lance_par' => $user->id, 'debut_le' => now(), 'statut' => 'inventaire',
+            'notes' => json_encode(['surveillance' => true, 'doublons_exacts' => []], JSON_UNESCAPED_UNICODE)]);
+    }
+
+    /** L'original est copié intact dans l'historique des originaux, comme pour un lot ordinaire. */
+    public function ajouterAuLot(LotImport $lot, string $chemin, string $contenu): ?ElementImport
+    {
+        $doublons = [];
+        $element = $this->ajouterElement($lot, $chemin, $contenu, $doublons);
+        if ($doublons) {
+            $notes = $this->options($lot);
+            $notes['doublons_exacts'] = array_merge($notes['doublons_exacts'] ?? [], $doublons);
+            $lot->update(['notes' => json_encode($notes, JSON_UNESCAPED_UNICODE)]);
+        }
+
+        return $element;
+    }
+
+    private function ajouterElement(LotImport $lot, string $chemin, string $contenu, array &$doublons): ?ElementImport
+    {
+        $sha = hash('sha256', $contenu);
+        if ($lot->elements()->where('sha256', $sha)->exists()) {
+            $doublons[] = $chemin;
+
+            return null;
+        }
+        $ext = mb_substr(strtolower(pathinfo($chemin, PATHINFO_EXTENSION)), 0, 10);
+        $this->archive->disque()->put(self::HISTORIQUE."/lot-{$lot->id}/$chemin", $contenu);
+        $dejaRepris = ElementImport::where('sha256', $sha)->where('statut', 'valide')->exists();
+        $lisible = in_array($ext, ['doc', 'docx', 'docm'], true);
+        return $lot->elements()->create([
+            'chemin' => $chemin, 'nom_fichier' => basename($chemin), 'extension' => $ext, 'sha256' => $sha,
+            'statut' => $dejaRepris ? StatutElement::Doublon : ($lisible ? StatutElement::AAnalyser : StatutElement::Rejete),
+            'message_erreur' => $dejaRepris ? 'Fichier déjà repris dans un lot précédent.' : ($lisible ? null : 'Format non lu (ni .doc ni .docx).'),
+        ]);
     }
 
     public function options(LotImport $lot): array
@@ -94,7 +131,7 @@ class RepriseService
         $lot->elements()->where('statut', 'analyse')->get()
             ->sortBy(fn ($e) => ($e->donnees_extraites['date_signature'] ?? '9999').sprintf('%06d', $e->donnees_extraites['numero'] ?? 0))
             ->each(function (ElementImport $e) use ($seuil, $lot) {
-                if ($e->score_confiance >= $seuil && ! $e->anomalies) {
+                if ($e->score_confiance >= $seuil && ! $e->anomalies && ! empty($e->donnees_extraites['numero'])) {
                     try {
                         $this->valider($e, $lot->lanceur, false);
 
@@ -109,6 +146,46 @@ class RepriseService
 
         $lot->update(['statut' => $lot->elements()->where('statut', 'a_analyser')->exists() ? 'partiel' : 'termine', 'fin_le' => now()]);
         $this->actualiser($lot);
+    }
+
+    /** Analyse un document à son ouverture, sans jamais le valider : le formulaire est prérempli. */
+    public function preparer(ElementImport $e): void
+    {
+        if (! in_array($e->statut, [StatutElement::AAnalyser, StatutElement::Erreur], true)
+            || in_array($e->lot->statut, ['annule', 'cloture'], true)) {
+            return;
+        }
+        try {
+            $this->analyserElement($e, $this->options($e->lot));
+            if ($e->statut === StatutElement::Analyse) {
+                $e->update(['statut' => StatutElement::AVerifier]);
+            }
+        } catch (\Throwable $x) {
+            report($x);
+            $e->update(['statut' => StatutElement::Erreur, 'message_erreur' => mb_substr($x->getMessage(), 0, 500)]);
+        }
+        $this->actualiser($e->lot);
+    }
+
+    /**
+     * Date proposée au vérificateur quand le document n'en porte pas (aucun numéro n'est proposé). La date est celle de création
+     * du fichier Word ; un fichier recopié d'un ancien garde l'ancienne date, qui ne peut pas précéder les
+     * références « Vu » : la date de dernière modification est alors retenue.
+     */
+    public function proposition(ElementImport $e, array $d): array
+    {
+        try {
+            $dates = $this->lecteur->dates($this->docx($e));
+        } catch (\Throwable) {
+            $dates = ['cree' => null, 'modifie' => null];
+        }
+        $plancher = collect($d['references'] ?? [])->pluck('date_reference')->push($d['date_importation'] ?? null, $d['date_quittance'] ?? null)->filter()->max();
+        $date = $d['date_signature'] ?? collect([$dates['cree'], $dates['modifie']])
+            ->first(fn ($x) => $x && (! $plancher || $x >= $plancher) && $x <= today()->toDateString())
+            ?? today()->toDateString();
+
+        // Le numéro n'est jamais proposé pour un ancien document : seul celui lu dans le document est repris
+        return $dates + ['date_signature' => $date, 'numero' => $d['numero'] ?? null];
     }
 
     /** Contenu .docx de travail (les .doc sont convertis par LibreOffice). */
@@ -140,6 +217,11 @@ class RepriseService
 
     public function texte(ElementImport $e): array
     {
+        // Sans LibreOffice, un .doc est lu directement (texte seul)
+        if ($e->extension === 'doc' && ! $this->office->disponible()) {
+            return app(LecteurDoc::class)->lire($this->original($e));
+        }
+
         return $this->lecteur->lire($this->docx($e));
     }
 
@@ -169,6 +251,10 @@ class RepriseService
             'operateur' => [15, 'Opérateur non lu.']];
         $points += $coupe ? ['nb_pieds' => [30, 'Nombre de pieds non lu.']]
             : ['reference' => [10, 'Importation non retrouvée.'], 'quittance' => [5, 'Quittance non lue.'], 'lignes' => [15, 'Quantités non lues.']];
+        if (empty($d['numero']) && empty($d['date_signature'])) {
+            unset($points['numero'], $points['date_signature']);
+            $score += 35;
+        }
         foreach ($points as $cle => [$poids, $message]) {
             empty($d[$cle]) ? $a[] = $message : $score += $poids;
         }
@@ -192,7 +278,7 @@ class RepriseService
     {
         $classe = $type->famille->value === 'coupe' ? AutorisationCoupe::class : Transport::class;
 
-        return $classe::where('annee', (int) substr($d['date_signature'], 0, 4))
+        return $classe::withTrashed()->where('annee', (int) substr($d['date_signature'], 0, 4))
             ->where('numero_complet', $this->numerotation->formater($type, (int) $d['numero']))->first();
     }
 
@@ -215,7 +301,12 @@ class RepriseService
         $d = $e->donnees_extraites ?? [];
         $type = empty($d['type_id']) ? null : TypeAutorisation::find($d['type_id']);
         $coupe = $type?->famille->value === 'coupe';
-        $requis = ['numero' => 'le numéro', 'date_signature' => 'la date', 'operateur' => $coupe ? 'le bénéficiaire' : 'l’opérateur']
+        // Sans date : document préparé mais pas encore signé, repris en brouillon. Un ancien document daté
+        // mais sans numéro est repris tel quel, sans numéro : aucun numéro n'est inventé (le numéro se renseigne plus tard)
+        $brouillon = empty($d['numero']) && empty($d['date_signature']);
+        $sansNumero = ! $brouillon && empty($d['numero']);
+        $requis = ($brouillon ? [] : ['date_signature' => 'la date'])
+            + ['operateur' => $coupe ? 'le bénéficiaire' : 'l’opérateur']
             + ($coupe ? [] : ['reference' => 'l’importation', 'lignes' => 'les quantités']);
         if (! $type) {
             throw new RegleMetier('Choisissez le type.');
@@ -226,27 +317,46 @@ class RepriseService
             }
         }
 
-        DB::transaction(function () use ($e, $d, $type, $coupe, $user, $verifie) {
-            if ($this->existant($type, $d)) {
+        // Choix du document, sinon celui fait pour l’ensemble du lot
+        $decision = array_key_exists('dossier_valide', $d) ? $d['dossier_valide'] : $e->lot->dossier_valide;
+        $decision = $decision === null || $decision === '' ? null : (bool) $decision;
+
+        DB::transaction(function () use ($e, $d, $type, $coupe, $user, $verifie, $brouillon, $sansNumero, $decision) {
+            if (! $brouillon && ! $sansNumero && $this->existant($type, $d)) {
                 throw new RegleMetier('Numéro déjà existant.');
             }
-            $date = Carbon::parse($d['date_signature']);
+            $date = $brouillon ? null : Carbon::parse($d['date_signature']);
             $crees = [];
-            $operateur = Operateur::firstOrCreate(['raison_sociale' => $d['operateur']], ['type_personne' => 'etablissement']);
+            $operateur = Operateur::firstOrCreate(['raison_sociale' => $d['operateur']], array_filter([
+                'type_personne' => $coupe ? 'particulier' : 'etablissement', 'telephone' => $d['telephone'] ?? null,
+                'domicile' => $d['domicile'] ?? null, 'sous_couvert_de' => $d['sous_couvert'] ?? null, 'qualite' => $d['qualite'] ?? null]));
             if ($operateur->wasRecentlyCreated) {
                 $crees['operateur_id'] = $operateur->id;
             }
-            $commun = ['annee' => $date->year, 'numero_seq' => (int) $d['numero'], 'numero_complet' => $this->numerotation->formater($type, (int) $d['numero']),
-                'statut' => StatutDossier::Valide, 'date_signature' => $date, 'source' => SourceDonnee::Importe, 'verifie' => $verifie,
-                'valide_par' => $user->id, 'valide_le' => $date, 'created_by' => $user->id,
-                'date_expiration' => $type->validite_jours ? $date->copy()->addDays($type->validite_jours) : null];
+            $commun = ['source' => SourceDonnee::Importe, 'verifie' => $verifie, 'created_by' => $user->id, 'dossier_valide' => $decision] + ($brouillon
+                ? ['statut' => StatutDossier::Brouillon]
+                : ['annee' => $date->year, 'numero_seq' => $sansNumero ? null : (int) $d['numero'],
+                    'numero_complet' => $sansNumero ? null : $this->numerotation->formater($type, (int) $d['numero']),
+                    'statut' => StatutDossier::Valide, 'date_signature' => $date, 'valide_par' => $user->id, 'valide_le' => $date,
+                    'date_expiration' => $type->validite_jours ? $date->copy()->addDays($type->validite_jours) : null]);
 
             if ($coupe) {
-                $dossier = AutorisationCoupe::create($commun + ['type_autorisation_id' => $type->id, 'beneficiaire_id' => $operateur->id, 'nb_pieds' => $d['nb_pieds'] ?? null]);
+                $dossier = AutorisationCoupe::create($commun + ['type_autorisation_id' => $type->id, 'beneficiaire_id' => $operateur->id,
+                    'direction_id' => app(\App\Services\DirectionService::class)->pour($d['prefecture'] ?? null)?->id,
+                    'prefecture_id' => \App\Services\DirectionService::prefectureId($d['prefecture'] ?? null)]
+                    + collect($d)->only(['nb_pieds', 'volume_m3', 'superficie_ha', 'lieu_dit', 'commune', 'prefecture', 'region'])->all()
+                    + ['plantation_privee' => true, 'donnees' => array_filter(['localite' => $d['localite'] ?? null])]);
                 $crees['coupe_id'] = $dossier->id;
+                if (! empty($d['essence_id'])) {
+                    $dossier->essences()->create(['essence_id' => $d['essence_id']]);
+                }
+                $this->liaisons->references($dossier, $d['references'] ?? []);
             } else {
                 $source = AutorisationSource::where('reference', $d['reference'])->first();
                 if (! $source) {
+                    if (! $date && empty($d['date_importation'])) {
+                        throw new RegleMetier('Renseignez la date de l’importation.');
+                    }
                     $source = AutorisationSource::create(['type_transport_id' => $type->id, 'operateur_id' => $operateur->id, 'reference' => $d['reference'],
                         'nature_source' => 'importation', 'date_autorisation' => $d['date_importation'] ?? $date, 'source' => SourceDonnee::Importe,
                         'verifie' => $verifie, 'created_by' => $user->id]);
@@ -260,7 +370,7 @@ class RepriseService
                 $quittanceId = null;
                 if (! empty($d['quittance'])) {
                     $quittance = Quittance::firstOrCreate(['numero' => $d['quittance']],
-                        ['autorisation_importation_id' => $source->id, 'date_quittance' => $d['date_quittance'] ?? $date]);
+                        ['autorisation_importation_id' => $source->id, 'date_quittance' => $d['date_quittance'] ?? $date ?? today()]);
                     $quittanceId = $quittance->id;
                     if ($quittance->wasRecentlyCreated) {
                         $crees['quittance_id'] = $quittance->id;
@@ -275,7 +385,15 @@ class RepriseService
                 }
                 $this->quota->majStatut($source);
             }
-            $this->numerotation->positionner($type, $date->year, (int) $d['numero']);
+            if ($brouillon) {
+                $e->update(['statut' => StatutElement::Valide, 'transport_id' => $coupe ? null : $dossier->id,
+                    'donnees_extraites' => $d + ['crees' => $crees], 'verifie_par' => $user->id, 'verifie_le' => now()]);
+
+                return;
+            }
+            if (! $sansNumero) {
+                $this->numerotation->positionner($type, $date->year, (int) $d['numero']);
+            }
 
             // Copie vers <Type>/<Année>/ ; l'original reste en place
             $dossier->setRelation('type', $type);
@@ -293,6 +411,58 @@ class RepriseService
         $this->actualiser($e->lot);
     }
 
+    /**
+     * « Validé / non validé » pour l’ensemble d’un lot : appliqué aux dossiers déjà repris et retenu pour
+     * ceux qui restent à reprendre.
+     *
+     * @return array{appliques: int, refus: string[]}
+     */
+    public function deciderLot(LotImport $lot, bool $valide, User $user): array
+    {
+        if ($lot->statut === 'annule') {
+            throw new RegleMetier('Ce lot est annulé.');
+        }
+        $lot->update(['dossier_valide' => $valide]);
+        $appliques = 0;
+        $refus = [];
+        foreach ($lot->elements()->orderBy('id')->get() as $e) {
+            $d = $e->donnees_extraites;
+            if ($e->statut !== StatutElement::Valide) {
+                if ($d !== null) {
+                    $e->update(['donnees_extraites' => ['dossier_valide' => $valide] + $d]);
+                }
+
+                continue;
+            }
+            $dossier = $this->dossierCree($e);
+            if (! $dossier || $dossier->statut === StatutDossier::Annule) {
+                continue;
+            }
+            // Un document validé ou invalidé ne change plus par le choix du lot : il s'invalide ou se rétablit un par un, avec motif
+            if ($dossier->dossier_valide !== null && $dossier->dossier_valide !== $valide) {
+                $refus[] = ($dossier->numero_complet ?? $e->nom_fichier).' : déjà '.($dossier->dossier_valide ? 'validé, à invalider' : 'invalidé, à rétablir').' depuis sa fiche.';
+
+                continue;
+            }
+            try {
+                $dossier->estEmis() ? app(DossierService::class)->decider($dossier, $valide) : $dossier->update(['dossier_valide' => $valide]);
+                $appliques++;
+            } catch (RegleMetier $x) {
+                $refus[] = ($dossier->numero_complet ?? $e->nom_fichier).' : '.implode(' ', $x->erreurs ?: [$x->getMessage()]);
+            }
+        }
+        AuditService::noter('decision_lot', $lot, null, ['dossier_valide' => $valide, 'appliques' => $appliques]);
+
+        return compact('appliques', 'refus');
+    }
+
+    public function dossierCree(ElementImport $e): Transport|AutorisationCoupe|null
+    {
+        $coupe = $e->donnees_extraites['crees']['coupe_id'] ?? null;
+
+        return $e->transport_id ? Transport::find($e->transport_id) : ($coupe ? AutorisationCoupe::find($coupe) : null);
+    }
+
     public function rejeter(ElementImport $e, string $motif, User $user, StatutElement $statut = StatutElement::Rejete): void
     {
         $this->exigerOuvert($e);
@@ -308,8 +478,13 @@ class RepriseService
         $existant = $type && ! empty($d['numero']) && ! empty($d['date_signature']) ? $this->existant($type, $d) : null;
         DB::transaction(function () use ($e, $user, $existant) {
             if ($existant) {
-                $autre = ElementImport::where('statut', 'valide')->get()->first(fn ($x) => $existant instanceof Transport
-                    ? $x->transport_id === $existant->id : ($x->donnees_extraites['crees']['coupe_id'] ?? null) === $existant->id);
+                if ($existant->dossier_valide === true && ! $user->can('dossier.supprimer')) {
+                    throw new RegleMetier('La version déjà reprise est validée : seul l’administrateur peut la remplacer.');
+                }
+                // Élément repris qui a créé ce dossier : cherché en base, sans charger tous les éléments validés
+                $autre = ElementImport::where('statut', 'valide')->when($existant instanceof Transport,
+                    fn ($q) => $q->where('transport_id', $existant->id),
+                    fn ($q) => $q->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(donnees_extraites, '$.crees.coupe_id')) = ?", [(string) $existant->id]))->first();
                 if (! $autre) {
                     throw new RegleMetier('Ce numéro provient de l’application : il ne peut pas être remplacé.');
                 }
@@ -352,6 +527,12 @@ class RepriseService
             && ! AutorisationCoupe::withTrashed()->where('beneficiaire_id', $crees['operateur_id'])->exists()) {
             Operateur::whereKey($crees['operateur_id'])->delete();
         }
+    }
+
+    /** Annuler ce lot supprimerait-il des dossiers validés ? */
+    public function contientDesValides(LotImport $lot): bool
+    {
+        return $lot->elements()->where('statut', 'valide')->get()->contains(fn ($e) => $this->dossierCree($e)?->dossier_valide === true);
     }
 
     public function annuler(LotImport $lot): void
@@ -417,11 +598,12 @@ class RepriseService
         foreach (ElementImport::where('statut', 'valide')->whereNotNull('transport_id')->with('transport.dossierSource')->get() as $e) {
             $lu = $e->donnees_extraites['deja_lu'] ?? null;
             $t = $e->transport;
-            if ($lu === null || ! $t?->dossierSource) {
+            if ($lu === null || ! $t?->dossierSource || ! $t->date_signature) {
                 continue;
             }
             $calcule = (int) DB::table('lignes_transport as l')->join('transports as t', 't.id', '=', 'l.transport_id')
                 ->where('t.autorisation_importation_id', $t->autorisation_importation_id)->whereNull('t.deleted_at')->whereIn('t.statut', ['valide', 'imprime'])
+                ->where(fn ($q) => $q->whereNull('t.dossier_valide')->orWhere('t.dossier_valide', true))
                 ->where(fn ($q) => $q->where('t.date_signature', '<', $t->date_signature)->orWhere(fn ($w) => $w->where('t.date_signature', $t->date_signature)->where('t.numero_seq', '<', $t->numero_seq)))
                 ->sum('l.quantite');
             if ($calcule !== (int) $lu) {
@@ -435,7 +617,7 @@ class RepriseService
     private function exigerOuvert(ElementImport $e): void
     {
         if ($e->statut === StatutElement::Valide) {
-            throw new RegleMetier('Ce document est déjà validé.');
+            throw new RegleMetier('Ce document est déjà repris.');
         }
         if (in_array($e->lot->statut, ['annule', 'cloture'], true)) {
             throw new RegleMetier('Ce lot n’est plus modifiable.');

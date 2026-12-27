@@ -83,7 +83,8 @@ class RapprochementService
             $numeros = collect();
             foreach ($types as $type) {
                 [$classe, $colonne] = $type->famille->value === 'coupe' ? [AutorisationCoupe::class, 'type_autorisation_id'] : [Transport::class, 'type_transport_id'];
-                $numeros = $numeros->concat($classe::where($colonne, $type->id)->whereNotNull('numero_seq')->get(['annee', 'numero_seq']));
+                // Le numéro d'un dossier supprimé reste utilisé : ce n'est pas un trou
+                $numeros = $numeros->concat($classe::withTrashed()->where($colonne, $type->id)->whereNotNull('numero_seq')->get(['annee', 'numero_seq']));
             }
             $groupes = $types->first()->remise_zero_annuelle ? $numeros->groupBy('annee') : collect(['toutes années' => $numeros]);
             foreach ($groupes as $annee => $liste) {
@@ -136,11 +137,15 @@ class RapprochementService
         if ($a->transport_id) {
             return $a->transport;
         }
-        if (! $a->chemin || ! preg_match('#^([A-Z0-9_]+)/.*?-(\d{4})-(\d+)\.(pdf|json)$#', $a->chemin, $m)) {
+        if (! $a->chemin || ! preg_match('#(?:^|/)([A-Z0-9_]+)-(\d{4})-(SN)?(\d+)\.(pdf|json)$#', $a->chemin, $m)) {
             return null;
         }
         $type = TypeAutorisation::where('code', $m[1])->where('famille', 'coupe')->first();
-
-        return $type ? AutorisationCoupe::where('type_autorisation_id', $type->id)->where('annee', $m[2])->where('numero_seq', (int) $m[3])->first() : null;
+        if (! $type) {
+            return null;
+        }
+        // « SN » : acte sans numéro, repéré par son identifiant
+        return $m[3] ? AutorisationCoupe::where('type_autorisation_id', $type->id)->find((int) $m[4])
+            : AutorisationCoupe::where('type_autorisation_id', $type->id)->where('annee', $m[2])->where('numero_seq', (int) $m[4])->first();
     }
 }

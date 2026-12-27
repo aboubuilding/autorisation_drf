@@ -4,14 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\{ExecutionConsolidation, JournalAudit, Parametre, TypeAutorisation};
 use App\Repositories\ReferentielRepository;
-use App\Services\{ArchiveService, AuditService, ConsolidationService, ExportService, StatistiqueService};
+use App\Services\{ArchiveService, AuditService, ConsolidationService, ExportService, StatistiqueService, SuiviPeriodeService};
 use App\Support\Format;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class StatistiqueController extends Controller
 {
-    private const FILTRES = ['du', 'au', 'du2', 'au2', 'type', 'operateur', 'produit', 'source'];
+    private const FILTRES = ['du', 'au', 'du2', 'au2', 'type', 'operateur', 'produit', 'source', 'region'];
 
     public function __construct(private StatistiqueService $stats, private ReferentielRepository $refs, private ExportService $export) {}
 
@@ -27,13 +27,21 @@ class StatistiqueController extends Controller
         return ['types' => $this->refs->types('transport', $r->user()->idsTypesAutorises()), 'optionsOperateurs' => $this->refs->operateurs(), 'optionsProduits' => $this->refs->produits()];
     }
 
-    public function tableau(Request $r)
+    public function tableau(Request $r, SuiviPeriodeService $suivi)
     {
         $this->authorize('stats.perimetre');
-        $f = $this->filtres($r);
+        $r->validate(['periode' => ['nullable', 'in:'.implode(',', array_keys(SuiviPeriodeService::PERIODES))]]);
+        $user = $r->user();
+        $f = $suivi->periode($this->filtres($r) + array_filter($r->only('periode'), 'filled'));
+        $operations = $suivi->operations($user, $f);
+        $parametres = array_filter($r->only(['periode', ...self::FILTRES]), 'filled');
 
-        return $this->liste($r, 'statistiques.tableau', 'statistiques.tableau-contenu',
-            $this->stats->tableau($r->user(), $f) + ['filtres' => $f] + $this->listes($r));
+        return $this->liste($r, 'statistiques.tableau', 'statistiques.tableau-contenu', $this->stats->tableau($user, $f) + [
+            'filtres' => $f, 'evolution' => $suivi->evolution($user, $f), 'precedent' => $suivi->precedent($user, $f),
+            'activite' => $suivi->activite($operations, $user, $f),
+            'journal' => $suivi->journal($operations, max(1, $r->integer('page')), route('statistiques.tableau'), $parametres),
+            'types' => $this->refs->types(null, $user->idsTypesAutorises()),
+        ] + $this->listes($r));
     }
 
     public function rapports(Request $r)

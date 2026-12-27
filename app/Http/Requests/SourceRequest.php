@@ -22,6 +22,7 @@ class SourceRequest extends FormRequest
             'lignes' => ['required', 'array', 'min:1'],
             'lignes.*.produit_id' => ['required', 'distinct', 'exists:produits,id'],
             'lignes.*.quantite_autorisee' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'lignes.*.quantite_anterieure' => ['nullable', 'integer', 'min:0', 'lte:lignes.*.quantite_autorisee'],
             'piece' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:15360'],
         ];
     }
@@ -30,6 +31,6 @@ class SourceRequest extends FormRequest
     {
         return ['type_transport_id' => 'type de transport', 'operateur_id' => 'opérateur', 'reference' => 'référence',
             'date_autorisation' => 'date', 'lignes' => 'lignes de produits', 'lignes.*.produit_id' => 'produit',
-            'lignes.*.quantite_autorisee' => 'quantité autorisée', 'piece' => 'pièce jointe'];
+            'lignes.*.quantite_autorisee' => 'quantité autorisée', 'lignes.*.quantite_anterieure' => 'quantité déjà transportée', 'piece' => 'pièce jointe'];
     }
 }

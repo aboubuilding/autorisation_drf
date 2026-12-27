@@ -30,9 +30,69 @@
         });
     };
 
+    /**
+     * Toutes les listes déroulantes passent en Select2 (recherche dans les options), sauf [data-natif] et celles des
+     * fenêtres SweetAlert. Le libellé de l'option vide (« Tous », « — Choisir le type — ») sert d'invite.
+     */
+    // Iframes d'aperçu placées dans une modale (data-src) : chargées seulement quand la modale s'ouvre
+    $(document).on('show.bs.modal', '.modal', function () {
+        $(this).find('iframe[data-src]').each(function () {
+            if (!this.getAttribute('src')) this.setAttribute('src', this.dataset.src);
+        });
+    });
+
+    APP.select2 = function (contexte) {
+        // <select data-recherche="url"> : options cherchées dans la base au fil de la saisie (réponse { results: [...] })
+        $(contexte || document).find('select[data-recherche]').not('.select2-hidden-accessible').each(function () {
+            const $s = $(this);
+            $s.select2({
+                width: '100%', allowClear: true, placeholder: $s.data('placeholder') || 'Tous', minimumInputLength: 0,
+                dropdownParent: $(document.body),
+                language: { noResults: () => 'Aucun résultat', searching: () => 'Recherche…', errorLoading: () => 'Recherche impossible' },
+                ajax: { url: $s.data('recherche'), dataType: 'json', delay: 250, data: (p) => ({ q: p.term || '' }), cache: true },
+            });
+        });
+        $(contexte || document).find('select.form-select, select.form-control').not('[data-natif], [data-recherche], .swal2-select, .select2-hidden-accessible, .dt-input').each(function () {
+            const $s = $(this);
+            const vide = $s.find('option[value=""]').first();
+            if (!$s.attr('data-placeholder') && vide.length) $s.attr('data-placeholder', vide.text().trim());
+            $s.addClass('select2');
+        });
+        DRF.selects(contexte);
+    };
+
+    /**
+     * DataTables sur les tableaux de l'application (recherche instantanée et tri) :
+     *  - liste paginée par le serveur (pagination Laravel sous le tableau) : recherche et tri dans la page affichée,
+     *    les filtres au-dessus cherchent dans toute la base ;
+     *  - autre tableau : recherche, tri et pagination de toutes ses lignes.
+     * La colonne Actions n'est ni triée ni cherchée. Exclus : [data-sans-datatable] et les tableaux à cellules fusionnées.
+     */
+    APP.datatables = function (contexte) {
+        if (!$.fn.DataTable) return;
+        $(contexte || document).find('table.table-drf').not('[data-sans-datatable]').each(function () {
+            const $t = $(this);
+            if ($.fn.DataTable.isDataTable(this)) return;
+            const colonnes = $t.find('> thead > tr:first > th').length;
+            $t.find('> tbody > tr').filter((i, tr) => $(tr).find('td.drf-vide').length).remove();
+            const lignes = $t.find('> tbody > tr');
+            if (!colonnes || $t.find('> tbody td[colspan], > thead th[colspan]').length) return;
+            if (lignes.filter((i, tr) => $(tr).children('td').length !== colonnes).length) return;
+            const pagineServeur = $t.closest('.table-responsive').next().find('.pagination').length > 0 || $t.closest('[data-liste]').find('.pagination').length > 0;
+            const actions = $t.hasClass('avec-actions') ? [{ targets: -1, orderable: false, searchable: false }] : [];
+            $t.DataTable({
+                language: { url: window.DRF_DATATABLES_LANGUE, search: pagineServeur ? 'Rechercher dans la page :' : 'Rechercher :' },
+                paging: !pagineServeur && lignes.length > 25, pageLength: 25, lengthChange: !pagineServeur && lignes.length > 25,
+                info: !pagineServeur && lignes.length > 25, searching: lignes.length > 1, order: [], autoWidth: false,
+                columnDefs: actions,
+            });
+        });
+    };
+
     APP.initialiser = function ($zone) {
         DRF.tableaux($zone);
-        DRF.selects($zone);
+        APP.datatables($zone);
+        APP.select2($zone);
         APP.dates($zone);
     };
 
@@ -127,16 +187,18 @@
             .then((r) => { if (r.isConfirmed) APP.envoyer($form, supplement, action); });
     });
 
-    /* Boutons d'action : data-action-url, data-methode, data-confirmer, data-motif */
+    /* Boutons d'action : data-action-url, data-methode, data-confirmer, data-motif (texte demandé ; data-champ : nom du champ envoyé, « motif » par défaut ; data-saisie : type de saisie, « textarea » par défaut) */
     $(document).on('click', '[data-action-url]', function (e) {
         e.preventDefault();
         const $b = $(this);
         const motif = $b.data('motif');
         const lancer = (valeur) => {
             $b.prop('disabled', true);
-            $.ajax({ url: $b.data('action-url'), method: 'POST', data: { _method: $b.data('methode') || 'POST', motif: valeur || '' } })
+            $.ajax({ url: $b.data('action-url'), method: 'POST', data: { _method: $b.data('methode') || 'POST', [$b.data('champ') || 'motif']: valeur || '' } })
                 .done((r) => {
                     if (r.data && r.data.redirect) { window.location.href = r.data.redirect; return; }
+                    // Message à noter (mot de passe généré) : reste affiché jusqu'à fermeture
+                    if (r.data && r.data.persistant) { Swal.fire({ text: r.message, icon: 'success', confirmButtonText: 'J’ai noté', allowOutsideClick: false }); return; }
                     DRF.toast(r.message, 'success');
                     if ($b.closest('[data-liste]').length) APP.recharger(); else setTimeout(() => window.location.reload(), 700);
                 })
@@ -146,15 +208,62 @@
         if (!motif && !$b.data('confirmer')) { lancer(); return; }
         Swal.fire({
             title: $b.data('confirmer') || motif,
-            input: motif ? 'textarea' : undefined,
+            input: motif ? ($b.data('saisie') || 'textarea') : undefined,
             inputLabel: motif && $b.data('confirmer') ? motif : undefined,
             inputValidator: motif && !$b.data('motif-facultatif') ? (v) => (v && v.trim() ? undefined : 'Ce champ est obligatoire.') : undefined,
             showCancelButton: true, confirmButtonText: 'Confirmer', cancelButtonText: 'Annuler', confirmButtonColor: DRF.charte('--drf-green'),
         }).then((r) => { if (r.isConfirmed) lancer(motif ? r.value : ''); });
     });
 
+    // Sur ordinateur, le survol ouvre déjà le sous-menu : le clic ne doit pas le refermer aussitôt
+    $(document).on('mousedown', '.hnenv-groupe-titre', function () {
+        const $groupe = $(this).parent();
+        if (window.innerWidth <= 768) return;
+        $(this).one('click', () => setTimeout(() => $groupe.addClass('ouvert').children('.hnenv-groupe-titre').attr('aria-expanded', 'true'), 0));
+    });
+
+    /**
+     * Bandeau d'avancement de « Vérifier le Drive » : interroge l'état toutes les 5 secondes tant que la vérification
+     * tourne ; à la fin, affiche le résultat et recharge la liste.
+     */
+    APP.verificationDrive = function () {
+        const $b = $('[data-verification-drive]');
+        if (!$b.length) return;
+        const etapes = { en_attente: 'en attente de démarrage (moins d’une minute)', inventaire: 'recherche des fichiers dans le dossier DRF TRANSPORT', lecture: 'lecture des nouveaux fichiers', rangement: 'rangement des copies' };
+        const esc = (t) => $('<div>').text(t == null ? '' : String(t)).html();
+        let suivi = null; let enCours = false;
+        const afficher = (e) => {
+            if (etapes[e.etat]) {
+                let texte = '<strong>Vérification du Drive en cours</strong> : ' + etapes[e.etat];
+                if (e.etat === 'lecture' && e.a_lire) texte += ' — ' + esc(e.lus || 0) + ' / ' + esc(e.a_lire) + ' fichier(s)';
+                if (e.debut) texte += ' <span class="sous-texte">(lancée le ' + esc(e.debut) + ')</span>';
+                $b.removeClass('d-none alert-success alert-danger').addClass('d-flex alert-info')
+                    .html('<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' + texte + '. Vous pouvez continuer à travailler.</span>');
+                enCours = true;
+                return true;
+            }
+            if (enCours && e.etat === 'terminee') {
+                $b.removeClass('d-none alert-info').addClass('d-flex alert-success')
+                    .html('<i class="fas fa-circle-check"></i><span><strong>Vérification du Drive terminée</strong> : ' + esc(e.actes || 0) + ' nouvelle(s) autorisation(s) de transport.</span>');
+                APP.recharger();
+            } else if (enCours && e.etat === 'erreur') {
+                $b.removeClass('d-none alert-info').addClass('d-flex alert-danger').html('<i class="fas fa-triangle-exclamation"></i><span><strong>La vérification du Drive a échoué</strong> : ' + esc(e.message) + '</span>');
+            }
+            enCours = false;
+            return false;
+        };
+        const interroger = () => $.getJSON($b.data('verification-drive')).done((r) => {
+            if (afficher(r.data || {})) { if (!suivi) suivi = setInterval(interroger, 5000); } else if (suivi) { clearInterval(suivi); suivi = null; }
+        });
+        interroger();
+        $(document).on('click', '[data-verifier-drive]', () => setTimeout(interroger, 800));
+    };
+
     $(function () {
         APP.dates();
+        APP.select2();
+        APP.datatables();
+        APP.verificationDrive();
         // Listes à actualisation périodique (boîte de dépôt, suivi des lots)
         $('[data-liste][data-intervalle]').each(function () {
             const $l = $(this);
@@ -163,7 +272,7 @@
         $(document).on('click', '[data-actualiser]', () => APP.recharger());
         $(document).on('click', '[data-ajouter-ligne]', function () {
             const $rep = $(this).closest('[data-repeteur]');
-            setTimeout(() => APP.dates($rep), 0);
+            setTimeout(() => { APP.dates($rep); APP.select2($rep); }, 0);
         });
     });
 })(jQuery);

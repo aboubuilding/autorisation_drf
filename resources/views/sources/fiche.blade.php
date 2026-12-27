@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('titre', $s ? 'Fiche '.$s->reference : 'Nouvelle importation')
 @section('icone', 'fa-file-import')
-@section('fil', 'Importations et quittances')
+@section('fil', 'Importations et quotas')
 @section('actions')
     @if ($s)
         @can('brouillon.gerer')
@@ -12,15 +12,38 @@
 @endsection
 @php
     $modifiable = $s ? auth()->user()->can('update', $s) && $s->statut->value !== 'annulee' : true;
-    $lignes = $s ? $s->lignes->map(fn ($l) => ['produit_id' => $l->produit_id, 'quantite_autorisee' => $l->quantite_autorisee])->all() : [['produit_id' => '', 'quantite_autorisee' => '']];
+    $lignes = $s ? $s->lignes->map(fn ($l) => ['produit_id' => $l->produit_id, 'quantite_autorisee' => $l->quantite_autorisee, 'quantite_anterieure' => $l->quantite_anterieure])->all() : [['produit_id' => '', 'quantite_autorisee' => '']];
 @endphp
 @section('contenu')
+@if ($s)
+    <x-carte titre="Situation du quota de l’importation" icone="fa-gauge">
+        <x-slot:actions>
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ route('quotas.index', ['q' => $s->reference]) }}"><i class="fas fa-gauge"></i> Suivi des quotas</a>
+                <a class="btn btn-sm btn-outline-success" href="{{ route('quotas.releve', $s) }}"><i class="fas fa-file-excel"></i> Relevé Excel</a>
+                <a class="btn btn-sm btn-outline-danger" href="{{ route('quotas.releve', [$s, 'format' => 'pdf']) }}"><i class="fas fa-file-pdf"></i> Relevé PDF</a>
+            </div>
+        </x-slot:actions>
+        @unless ($s->type->suivi_quota)<p class="form-text">Le contrôle de dépassement n’est pas appliqué à ce type de transport : la situation est donnée à titre de suivi.</p>@endunless
+        @include('quotas.jauges', ['situation' => $situation])
+    </x-carte>
+    <x-carte titre="Transports rattachés" icone="fa-truck">
+        <x-table-drf :lignes="$s->transports" :actions="false" vide="Aucun transport.">
+            <x-slot:entetes><th>Numéro</th><th>Date</th><th>Quittance</th><th class="text-end">Quantité</th><th>Statut</th></x-slot:entetes>
+            @foreach ($s->transports as $t)
+                <tr data-href="{{ route('transports.show', $t) }}"><td>{{ $t->libelleNumero() }}</td><td>@date($t->date_signature)</td><td>{{ $t->quittance?->numero ?? '—' }}</td>
+                    <td class="text-end">@nombre($t->lignes->sum('quantite'))</td><td><x-badge-statut :statut="$t->statut" /></td></tr>
+            @endforeach
+        </x-table-drf>
+    </x-carte>
+@endif
+
 <form method="POST" action="{{ $s ? route('sources.update', $s) : route('sources.store') }}" data-ajax enctype="multipart/form-data" novalidate id="fiche">
     @csrf @if ($s) @method('PUT') @endif
     <fieldset @disabled(! $modifiable)>
         <x-carte titre="Dossier source" icone="fa-file-signature">
             <div class="row">
-                <x-champ nom="type_transport_id" label="Type de transport" type="select" :options="$types" :valeur="$s?->type_transport_id" requis col="col-md-4" />
+                <x-champ nom="type_transport_id" label="Type de transport" type="select" :options="$types" :valeur="$s?->type_transport_id ?? (request()->integer('type') ?: null)" requis col="col-md-4" />
                 <x-champ nom="nature_source" label="Nature" type="select" :options="\App\Enums\NatureSource::options()" :valeur="$s?->nature_source ?? 'importation'" requis col="col-md-4" />
                 <x-champ nom="reference" label="Référence" :valeur="$s?->reference" requis col="col-md-4" />
                 <x-champ nom="date_autorisation" label="Date" type="date" :valeur="$s?->date_autorisation" requis col="col-md-4" />
@@ -54,20 +77,6 @@
     </fieldset>
 </form>
 
-@if ($s)
-    <x-carte titre="Situation du quota" icone="fa-gauge">
-        @include('quotas.jauges', ['situation' => $situation])
-    </x-carte>
-    <x-carte titre="Transports rattachés" icone="fa-truck">
-        <x-table-drf :lignes="$s->transports" :actions="false" vide="Aucun transport.">
-            <x-slot:entetes><th>Numéro</th><th>Date</th><th>Quittance</th><th class="text-end">Quantité</th><th>Statut</th></x-slot:entetes>
-            @foreach ($s->transports as $t)
-                <tr data-href="{{ route('transports.show', $t) }}"><td>{{ $t->libelleNumero() }}</td><td>@date($t->date_signature)</td><td>{{ $t->quittance?->numero ?? '—' }}</td>
-                    <td class="text-end">@nombre($t->lignes->sum('quantite'))</td><td><x-badge-statut :statut="$t->statut" /></td></tr>
-            @endforeach
-        </x-table-drf>
-    </x-carte>
-@endif
 
 <x-modale id="operateur-rapide" titre="Nouvel opérateur" :action="route('operateurs.rapide', 'operateurs')">
     <x-champ nom="type_personne" label="Type de personne" type="select" :options="['etablissement' => 'Établissement', 'particulier' => 'Particulier']" valeur="etablissement" :vide="false" />

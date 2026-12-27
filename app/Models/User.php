@@ -37,7 +37,7 @@ class User extends Authenticatable
 
     /**
      * Identifiants des types visibles ; null = tous les types (RG19).
-     * Administrateur, directeur, et agent d'archives sans type attribué : tous.
+     * Administrateur et directeur : tous ; agent de saisie : ses types attribués.
      */
     public function idsTypesAutorises(): ?array
     {
@@ -46,7 +46,7 @@ class User extends Authenticatable
         }
         $ids = $this->types->pluck('id')->all();
 
-        return ($ids === [] && $this->hasRole('agent_archives')) ? null : $ids;
+        return $ids;
     }
 
     public function peutVoirType(int $typeId): bool

@@ -46,8 +46,8 @@ class DatabaseSeeder extends Seeder
             'direction' => ['ville' => 'Lomé', 'direction_adresse' => 'Direction des Ressources Forestières', 'direction_boite_postale' => 'BP (à compléter)',
                 'direction_telephone' => '', 'direction_fax' => '', 'direction_email' => 'drf@exemple.tg'],
             'quota' => ['seuil_alerte_quota' => '10', 'seuil_alerte_mode' => 'pourcentage'],
-            'validation' => ['validation_chef' => '0', 'validite_jours_defaut' => '7'],
-            'depot' => ['depot_taille_max_mo' => '15'],
+            'validation' => ['validite_jours_defaut' => '7'],
+            'depot' => ['depot_taille_max_mo' => '15', 'surveillance_minutes' => '15', 'surveillance_validation_auto' => '0'],
             'archive' => ['archive_dossier_classement' => '0', 'archive_docx' => '0'],
             'reprise' => ['reprise_seuil_auto' => '101'],
         ];
@@ -123,11 +123,8 @@ class DatabaseSeeder extends Seeder
             if (TypeAutorisation::where('code', $t['code'])->exists()) {
                 continue;
             }
-            $type = $ref->type(null, $t + ['longueur_numero' => 4, 'remise_zero_annuelle' => true, 'niveaux_validation' => 2]);
+            $type = $ref->type(null, $t + ['longueur_numero' => 4, 'remise_zero_annuelle' => true]);
             $copies = ['CAB', 'SG', 'IRF'];
-            if ($t['code'] === 'TRANSPORT_PLANCHES_CHEVRONS') {
-                $copies = array_merge($copies, ['Direction régionale des Plateaux-Ouest', 'Direction préfectorale de Wawa']);
-            }
             foreach ($copies as $i => $c) {
                 $type->destinataires()->create(['libelle' => $c, 'ordre' => $i + 1]);
             }

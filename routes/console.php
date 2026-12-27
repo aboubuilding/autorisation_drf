@@ -31,6 +31,33 @@ Artisan::command('drf:consolider', function (ConsolidationService $consolidation
     }
 })->purpose('Consolide les dossiers des postes');
 
+Artisan::command('drf:transports-historiques {--inventaire} {--lire} {--classer} {--limite=} {--minutes=}', function (\App\Services\TransportsHistoriques\TransportsHistoriquesService $service) {
+    $tout = ! $this->option('inventaire') && ! $this->option('lire') && ! $this->option('classer');
+    if ($tout || $this->option('inventaire')) {
+        $r = $service->inventorier();
+        $this->info("Inventaire : {$r['trouves']} fichier(s) de transport, {$r['nouveaux']} nouveau(x) à lire.");
+    }
+    if ($tout || $this->option('lire')) {
+        $secondes = $this->option('minutes') ? 60 * (int) $this->option('minutes') : null;
+        $n = $service->lire($this->option('limite') ? (int) $this->option('limite') : null, $secondes, fn ($n) => $this->line("  $n fichier(s) lu(s)…"));
+        $this->info("Lecture : $n fichier(s) lu(s), {$service->restants()} restant(s).");
+    }
+    if ($tout || $this->option('classer')) {
+        $this->info('Rangement : '.$service->classer().' fichier(s) copié(s) dans '.\App\Services\TransportsHistoriques\TransportsHistoriquesService::RANGEMENT.'.');
+    }
+})->purpose('Lit le dossier des anciens transports et range une copie par année');
+
+Artisan::command('drf:surveiller {--complet : contrôle aussi les fichiers déjà connus, pour reprendre ceux qui ont été modifiés}', function (\App\Services\SurveillanceService $surveillance) {
+    $r = $surveillance->executer((bool) $this->option('complet'), function (string $dossier, array $r) {
+        $this->info($dossier === 'coupes'
+            ? "Coupes : {$r['nouveaux']} fichier(s) nouveau(x) ou modifié(s), {$r['ajoutes']} ajouté(s) à la reprise".($r['lots'] ? ' (lot(s) n° '.implode(', ', $r['lots']).')' : '').", {$r['deja']} déjà présent(s), {$r['ranges']} rangé(s) dans COUPES."
+            : "Anciens transports : {$r['nouveaux']} nouveau(x), {$r['lus']} lu(s), {$r['ranges']} rangé(s), {$r['restants']} restant(s).");
+    });
+    if (! empty($r['occupe'])) {
+        $this->warn('Un passage est déjà en cours.');
+    }
+})->purpose('Détecte les fichiers ajoutés dans les dossiers des coupes et des anciens transports');
+
 Artisan::command('drf:sauvegarder', function (\App\Services\SauvegardeService $sauvegardes) {
     $this->info($sauvegardes->lancer());
 })->purpose('Sauvegarde la base vers le Drive');
@@ -39,5 +66,13 @@ Schedule::command('drf:sauvegarder')->dailyAt('12:30');
 Schedule::command('drf:depot')->cron('*/'.max(1, min(59, (int) config('drf.inbox_scan_minutes'))).' * * * *')->withoutOverlapping();
 Schedule::command('drf:archiver')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('drf:rapprocher')->dailyAt('12:00');
+// Nouveaux fichiers du dossier des anciens transports : chaque nuit, lus et rangés
+// Dossiers surveillés (coupes, anciens transports) : tout fichier ajouté est détecté
+// L'intervalle est lu au démarrage : base pas encore installée → 15 minutes
+$minutesSurveillance = rescue(fn () => (int) Parametre::valeur('surveillance_minutes'), 0, false) ?: 15;
+Schedule::command('drf:surveiller')->cron('*/'.max(5, min(59, $minutesSurveillance)).' * * * *')->withoutOverlapping(120)->runInBackground()
+    ->when(fn () => filled(Parametre::valeur('coupes_surveillees_racine')) || filled(Parametre::valeur('transports_historiques_racine')));
+Schedule::command('drf:surveiller --complet')->dailyAt('02:00')->withoutOverlapping(180)->runInBackground()
+    ->when(fn () => filled(Parametre::valeur('coupes_surveillees_racine')) || filled(Parametre::valeur('transports_historiques_racine')));
 Schedule::command('drf:consolider')->dailyAt('13:00')->when(fn () => config('drf.mode') === 'central' && Parametre::valeur('consolidation_planifiee'));
 Schedule::command('queue:work --stop-when-empty --timeout=3600')->everyMinute()->withoutOverlapping();

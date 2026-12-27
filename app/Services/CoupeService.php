@@ -28,7 +28,12 @@ class CoupeService
                 $donnees['classement'] = $data['classement'];
             }
             $a->fill(collect($data)->only(['beneficiaire_id', 'autorisation_origine_id', 'nb_pieds', 'volume_m3',
-                'superficie_ha', 'lieu_dit', 'commune', 'prefecture', 'region'])->all());
+                'superficie_ha', 'lieu_dit', 'commune', 'prefecture', 'region', 'direction_id'])->all());
+            // Direction préfectorale : celle choisie, sinon celle de la préfecture saisie
+            $a->direction_id = ($data['direction_id'] ?? null) ?: app(DirectionService::class)->pour($a->prefecture)?->id;
+            // Préfecture : celle lue dans le texte saisi, sinon celle de la direction choisie
+            $a->prefecture_id = DirectionService::prefectureId($a->prefecture)
+                ?? ($a->direction_id ? \App\Models\Prefecture::where('direction_id', $a->direction_id)->value('id') : null);
             $a->type_autorisation_id = $type->id;
             $a->plantation_privee = ! empty($data['plantation_privee']);
             $a->donnees = $donnees;
@@ -115,7 +120,7 @@ class CoupeService
 
         return DB::transaction(function () use ($origine, $user, $type) {
             $a = $this->enregistrer(null, $origine->only(['beneficiaire_id', 'nb_pieds', 'volume_m3', 'superficie_ha',
-                'lieu_dit', 'commune', 'prefecture', 'region', 'plantation_privee']) + [
+                'lieu_dit', 'commune', 'prefecture', 'region', 'direction_id', 'plantation_privee']) + [
                     'type_autorisation_id' => $type->id, 'autorisation_origine_id' => $origine->id,
                     'essences' => $origine->essences->map->only(['essence_id', 'nb_pieds', 'volume_m3'])->all(),
                     'structures' => $origine->structures->pluck('structure_id')->all(),

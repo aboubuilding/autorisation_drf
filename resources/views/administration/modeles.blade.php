@@ -15,8 +15,12 @@
             <tr><td>{{ $v['version'] }} @if ($type->modele_document === $v['chemin'])<span class="badge text-bg-success">active</span>@endif</td>
                 <td>{{ $v['nom'] }}</td><td>{{ \App\Support\Format::dateHeure($v['date']) }}</td>
                 <td>{{ implode(', ', rescue(fn () => $modeles->manquantes($type, $v['chemin']), ['fichier illisible'], false)) ?: 'aucune' }}</td>
-                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ route('administration.modeles.essai', [$type, 'version' => $v['version']]) }}" target="_blank">Aperçu</a>
-                    <button class="btn btn-sm btn-outline-primary" data-action-url="{{ route('administration.modeles.activer', [$type, 'version' => $v['version']]) }}">Activer</button></td></tr>
+                <td class="text-end">
+                <x-actions>
+                    <li><a class="dropdown-item" href="{{ route('administration.modeles.essai', [$type, 'version' => $v['version']]) }}" target="_blank"><i class="fas fa-eye fa-fw me-2"></i>Aperçu</a></li>
+                    <li><button type="button" class="dropdown-item" data-action-url="{{ route('administration.modeles.activer', [$type, 'version' => $v['version']]) }}"><i class="fas fa-check fa-fw me-2"></i>Activer</button></li>
+                </x-actions>
+            </td></tr>
         @endforeach
     </tbody></table>
     @endif

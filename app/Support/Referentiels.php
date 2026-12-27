@@ -14,7 +14,7 @@ use Illuminate\Validation\Rules\Password;
  */
 class Referentiels
 {
-    public const RESSOURCES = ['operateurs', 'produits', 'itineraires', 'types', 'signataires', 'destinataires', 'structures', 'essences', 'utilisateurs'];
+    public const RESSOURCES = ['operateurs', 'produits', 'itineraires', 'types', 'signataires', 'destinataires', 'structures', 'prefectures', 'essences', 'utilisateurs'];
 
     public static function get(string $r): array
     {
@@ -124,7 +124,6 @@ class Referentiels
                 'Série du numéro' => fn ($t) => $t->suffixe_numero.' ('.$t->longueur_numero.' chiffres'.($t->remise_zero_annuelle ? ', remise à zéro annuelle' : '').')',
                 'Quota' => fn ($t) => $t->suivi_quota ? 'Oui' : 'Non',
                 'Validité' => fn ($t) => $t->validite_jours ? $t->validite_jours.' j' : '—',
-                'Niveaux' => fn ($t) => $t->niveaux_validation,
                 'Modèle' => fn ($t) => $t->modele_document ? basename($t->modele_document) : 'Gabarit livré',
                 'Poste' => fn ($t) => $t->poste?->code ?? '—',
                 'Produits' => fn ($t) => $t->produits->pluck('libelle_court')->implode(', ') ?: '—',
@@ -135,7 +134,6 @@ class Referentiels
                 ['famille', 'Famille', 'select', Famille::options(), true], ['titre', 'Titre imprimé'],
                 ['suffixe_numero', 'Suffixe du numéro', 'text', null, true], ['serie_numero', 'Série (compteur partagé si identique)'],
                 ['longueur_numero', 'Longueur du numéro', 'number', null, true], ['validite_jours', 'Validité (jours)', 'number'],
-                ['niveaux_validation', 'Niveaux de validation', 'select', [1 => 'Un', 2 => 'Deux'], true],
                 ['classement', 'Classement', 'select', ['BN' => 'BN', 'Teck' => 'Teck']],
                 ['poste_id', 'Poste dédié', 'select', self::repo()->postes()],
                 ['remise_zero_annuelle', 'Remise à zéro chaque année', 'checkbox'], ['suivi_quota', 'Suivi de quota', 'checkbox'],
@@ -160,7 +158,7 @@ class Referentiels
                 'libelle' => ['required', 'string', 'max:200'], 'famille' => ['required', 'in:transport,coupe'],
                 'suffixe_numero' => ['required', 'string', 'max:60'], 'serie_numero' => ['nullable', 'string', 'max:60'],
                 'longueur_numero' => ['required', 'integer', 'min:1', 'max:8'], 'validite_jours' => ['nullable', 'integer', 'min:1', 'max:3650'],
-                'niveaux_validation' => ['required', 'in:1,2'], 'classement' => ['nullable', 'in:BN,Teck'],
+                'classement' => ['nullable', 'in:BN,Teck'],
                 'poste_id' => ['nullable', 'exists:postes,id'], 'remise_zero_annuelle' => ['boolean'], 'suivi_quota' => ['boolean'],
                 'produits' => ['array'], 'produits.*' => ['exists:produits,id'], 'titre' => ['nullable', 'string', 'max:200'],
                 'gabarit' => ['nullable', 'in:transport,transport_planches,transport_teck,coupe,coupe_renouvellement,coupe_eclaircie'],
@@ -230,6 +228,35 @@ class Referentiels
             'valeurs' => fn ($s) => ['nature' => $s->nature->value],
             'regles' => fn ($item) => ['nature' => ['required', Rule::enum(NatureStructure::class)], 'code_court' => ['nullable', 'string', 'max:30'],
                 'intitule' => ['required', 'string', 'max:200'], 'region' => ['nullable', 'string', 'max:100'], 'prefecture' => ['nullable', 'string', 'max:100']],
+        ];
+    }
+
+    /** Préfectures : région, direction préfectorale liée, nombre d'actes rattachés (reporting par préfecture). */
+    private static function prefectures(): array
+    {
+        $regions = collect(config('drf.prefectures', []))->values()->merge(Models\Prefecture::whereNotNull('region')->pluck('region'))
+            ->unique()->sort()->mapWithKeys(fn ($r) => [$r => $r])->all();
+
+        return [
+            'titre' => 'Préfectures', 'icone' => 'fa-map-location-dot', 'modele' => Models\Prefecture::class, 'avec' => ['direction'],
+            'compte' => ['coupes', 'transports', 'transportsDrive'], 'recherche' => ['nom', 'region'], 'defaut' => 'nom',
+            'triables' => ['nom' => 'nom', 'region' => 'region', 'coupes' => 'coupes_count', 'transports' => 'transports_drive_count'],
+            'filtres' => ['region' => ['label' => 'Région', 'options' => $regions]],
+            'colonnes' => [
+                'Préfecture' => fn ($p) => $p->nom, 'Région' => fn ($p) => $p->region ?: '—',
+                'Direction préfectorale' => fn ($p) => $p->direction?->intitule ?? 'Aucune',
+                'Actes de coupe' => fn ($p) => \App\Support\Format::nombre($p->coupes_count),
+                'Autorisations de transport' => fn ($p) => \App\Support\Format::nombre($p->transports_count + $p->transports_drive_count),
+            ],
+            'champs' => fn () => [
+                ['nom', 'Préfecture', 'text', null, true], ['region', 'Région', 'select', $regions],
+                ['direction_id', 'Direction préfectorale liée', 'select', Models\StructureSuivi::where('nature', 'direction_prefectorale')->orderBy('intitule')->pluck('intitule', 'id')->all()],
+            ],
+            'regles' => fn ($item) => [
+                'nom' => ['required', 'string', 'max:80', Rule::unique('prefectures', 'nom')->ignore($item?->id)],
+                'region' => ['nullable', 'string', 'max:60'],
+                'direction_id' => ['nullable', Rule::exists('structures_suivi', 'id')->where('nature', 'direction_prefectorale')],
+            ],
         ];
     }
 

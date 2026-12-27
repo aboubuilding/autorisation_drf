@@ -47,11 +47,25 @@ class BalisesService
         $b['date_signature'] = Format::dateLongue($d->date_signature) ?: '______________';
         $b['copies'] = $d->type->destinataires->pluck('libelle')
             ->merge($d->structures->sortBy('ordre')->pluck('structure.intitule'))->unique()->values()->all();
+        if ($d instanceof Transport && $d->type->champ('gabarit') === 'transport_planches') {
+            $b['copies'] = $d->type->destinataires->pluck('libelle')
+                ->merge($d->structures->pluck('structure')->sortBy(fn ($s) => $s->nature === NatureStructure::DirectionRegionale ? 0 : 1)
+                    ->map(fn ($s) => $this->abreviation($s)))->unique()->values()->all();
+        }
         $b['qr'] = $d->exists && $d->estEmis() ? $this->qr($d->uuid) : '';
         $b['annule'] = $d->statut?->value === 'annule';
         $b['brouillon'] = ! $d->numero_seq;
 
         return $b + ($d instanceof Transport ? $this->transport($d) : $this->coupe($d));
+    }
+
+    private function abreviation($s): string
+    {
+        return match ($s->nature) {
+            NatureStructure::DirectionRegionale => 'DRERFPCCC-'.preg_replace(['/^Direction régionale (des |de la |de l’|du |de )?/u', '/^Plateaux-/'], ['', 'P-'], $s->intitule),
+            NatureStructure::DirectionPrefectorale => 'DPERFPCCC-'.$s->prefecture,
+            default => $s->intitule,
+        };
     }
 
     private function communes(TypeAutorisation $type, ?Signataire $signataire): array
@@ -90,6 +104,24 @@ class BalisesService
             .($refs ? ', '.implode(', ', $refs) : '')
             .($q ? " et la quittance N°{$q->numero} du ".Format::dateLongue($q->date_quittance) : '')
             .', est accordée '.$this->beneficiaireEnTexte($o).', dans les conditions suivantes :';
+
+        // Planches et chevrons : rédaction du document en usage à la direction
+        $planches = $t->type->champ('gabarit') === 'transport_planches';
+        if ($planches) {
+            $pluriel = $o && preg_match('/^(les )?(e|é)tablissements|^ets\b/iu', $o->raison_sociale);
+            $beneficiaire = ! $o || $o->estParticulier() ? $this->beneficiaireEnTexte($o)
+                : ($pluriel ? 'aux ' : 'à ').$o->raison_sociale
+                    .($o->nom_directeur ? ($pluriel ? ', représentés par leur directeur, ' : ', représenté par son directeur, ').trim($o->civilite_directeur.' '.$o->nom_directeur) : '')
+                    .($o->telephone ? ', cél : '.$o->telephone : '')
+                    .($o->domicile ? ', '.$o->domicile : '');
+            $phrase = "Une autorisation de transport de {$objets}, issus de l’exécution de {$nature}"
+                .($nature === 'l’autorisation d’importation' ? ' de planches et de chevrons' : '')
+                ." N°{$s?->reference} du ".Format::dateLongue($s?->date_autorisation)
+                .($refs ? ', '.implode(', ', $refs) : '')
+                .($q ? " et la quittance N°{$q->numero} du ".Format::dateLongue($q->date_quittance).', relative au règlement de redevance sur le transport de produits forestiers' : '')
+                .($s?->provenance ? " en provenance de {$s->provenance}," : ',')
+                ." est accordée {$beneficiaire} dans les conditions suivantes :";
+        }
 
         $cumuls = $this->quota->cumuls($t)->sortBy('produit.ordre_detail');
         $detail = function (string $cle) use ($cumuls) {

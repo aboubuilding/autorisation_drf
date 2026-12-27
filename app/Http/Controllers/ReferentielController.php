@@ -63,6 +63,10 @@ class ReferentielController extends Controller
             $data['image_signature'] = $request->file('signature')->store('signatures', 'local');
         }
         $item->fill($data)->save();
+        if ($ressource === 'prefectures') {
+            // Nouvelle préfecture ou nom corrigé : les actes qui la citent y sont rattachés
+            app(\App\Services\DirectionService::class)->rattacherPrefectures();
+        }
     }
 
     public function actif(string $ressource, int $id)
@@ -160,6 +164,6 @@ class ReferentielController extends Controller
         $this->authorize('admin.gerer');
         $mdp = $this->service->reinitialiserMotDePasse($user);
 
-        return $this->ok("Nouveau mot de passe de {$user->name} : $mdp (à communiquer, il ne sera plus affiché).");
+        return $this->ok("Nouveau mot de passe de {$user->name} : $mdp (à communiquer, il ne sera plus affiché).", ['persistant' => true]);
     }
 }

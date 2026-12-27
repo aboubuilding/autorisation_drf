@@ -2,12 +2,15 @@
     <x-slot:entetes><th>Autorisation d’origine</th><th>Date</th><th>Bénéficiaire</th><th>Statut</th><th>Chaîne des renouvellements</th><th class="text-end">Actions</th></x-slot:entetes>
     @foreach ($lignes as $a)
         <tr>
-            <td><a href="{{ route('coupes.show', $a) }}">{{ $a->numero_complet }}</a></td><td>@date($a->date_signature)</td><td>{{ $a->beneficiaire?->raison_sociale }}</td>
+            <td><a href="{{ route('coupes.show', $a) }}">{{ $a->libelle_numero }}</a></td><td>@date($a->date_signature)</td><td>{{ $a->beneficiaire?->raison_sociale }}</td>
             <td><x-badge-statut :statut="$a->statut" /></td>
             <td><ul class="chaine mb-0">@foreach ($chaines[$a->id] as $c)<li><a href="{{ route('coupes.show', $c) }}">{{ $c->libelleNumero() }}</a> <x-badge-statut :statut="$c->statut" /></li>@endforeach</ul></td>
             <td class="text-end">
-                @php $dernier = $chaines[$a->id]->filter->estEmis()->last(); @endphp
-                @if ($dernier)@canany(['brouillon.gerer', 'dossier.valider'])<button class="btn btn-sm btn-primary" data-action-url="{{ route('coupes.renouveler', $dernier) }}" data-confirmer="Créer un renouvellement pré-rempli ?"><i class="fas fa-rotate"></i> Renouveler</button>@endcanany @endif
+                <x-actions>
+                    @php $dernier = $chaines[$a->id]->filter->estEmis()->last(); @endphp
+                    <li><a class="dropdown-item" href="{{ route('coupes.show', $a) }}"><i class="fas fa-eye fa-fw me-2"></i>Ouvrir</a></li>
+                    @if ($dernier)@can('brouillon.gerer')<li><button type="button" class="dropdown-item" data-action-url="{{ route('coupes.renouveler', $dernier) }}" data-confirmer="Créer un renouvellement pré-rempli ?"><i class="fas fa-rotate fa-fw me-2"></i>Renouveler</button></li>@endcan @endif
+                </x-actions>
             </td>
         </tr>
     @endforeach

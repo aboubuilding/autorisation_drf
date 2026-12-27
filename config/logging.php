@@ -52,6 +52,14 @@ return [
 
     'channels' => [
 
+        // Chargements paresseux de relations (requêtes N+1) relevés hors production
+        'n_plus_un' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/n_plus_un.log'),
+            'level' => 'warning',
+            'days' => 7,
+        ],
+
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),

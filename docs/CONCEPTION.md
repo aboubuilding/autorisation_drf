@@ -13,14 +13,16 @@ L’application remplace la rédaction manuelle des autorisations sous Word : l�
 - Les documents sont rangés dans un Drive ; aucune statistique n’existe sans dépouillement manuel.
 - Chaque type de transport est traité sur un poste dédié. Les postes sont répartis dans trois bâtiments, dont aucun réseau WiFi ne couvre l’ensemble.
 
+**Révision après la première version (demande du maître d’ouvrage)** : le circuit de validation est supprimé (voir RG07, RG09, RG26, RG27 et la matrice des droits). Il n’y a plus que trois profils (administrateur, directeur, agent de saisie) : dans les tableaux d’écrans, « chef », « archives » et « consultant » désignent désormais l’agent de saisie.
+
 **Objectifs**
 
 | Réf. | Objectif | Résultat attendu |
 | --- | --- | --- |
 | O1 | Générer le document | Saisie des seules parties variables ; Word et PDF produits au format officiel |
-| O2 | Numéroter automatiquement | Un numéro unique par type de transport et par année, attribué à la validation |
+| O2 | Numéroter automatiquement | Un numéro unique par type de transport et par année, attribué à l’établissement du document |
 | O3 | Suivre les quotas | Chaque transport est une tranche d’une autorisation d’importation ; total, déjà transporté, acquitté et restant sont calculés ; tout dépassement est bloqué |
-| O4 | Archiver de façon structurée | À chaque validation, un PDF et un JSON sont déposés dans Drive, rangés par type et par année |
+| O4 | Archiver de façon structurée | À chaque établissement, un PDF et un JSON sont déposés dans Drive, rangés par type et par année |
 | O5 | Produire des statistiques en temps réel | Tableaux de bord calculés depuis MySQL : volumes par produit, opérateur, itinéraire et période, état des quotas |
 | O6 | Déployer de façon évolutive | Poste isolé, serveur sur le WiFi ou en ligne, avec le même code et une configuration différente |
 | O7 | Reprendre l’existant | Lecture des anciens documents Word du Drive pour les classer et alimenter les statistiques ; boîte de dépôt pour les documents déposés depuis un smartphone |
@@ -50,7 +52,7 @@ La première version couvre l’émission, le suivi et l’archivage de deux fam
 
 **Dans le périmètre**
 
-- Saisie, vérification, validation, numérotation, impression, annulation et réimpression des autorisations de transport.
+- Saisie, numérotation, impression, réimpression, décision « validé / non validé » et annulation des autorisations de transport.
 - Autorisations d’importation, quittances et suivi des quotas.
 - Archivage dans Drive (PDF et JSON), boîte de dépôt, rapprochement entre la base et le Drive.
 - Reprise de l’historique à partir des fichiers Word.
@@ -78,39 +80,38 @@ La première version couvre l’émission, le suivi et l’archivage de deux fam
 
 ## Profils utilisateurs et droits
 
-Six profils se partagent l’application ; la portée de chacun est limitée aux types de transport qui lui sont attribués, sauf pour l’administrateur et le directeur.
+Trois profils se partagent l’application ; la portée de chacun est limitée aux types de transport qui lui sont attribués, sauf pour l’administrateur et le directeur.
 
 | Profil | Rôle | Portée |
 | --- | --- | --- |
-| Administrateur | Configure l’application, gère les utilisateurs, les modèles, les paramètres et les sauvegardes | Tous les types |
-| Directeur (signataire) | Valide, signe, annule ; consulte les statistiques globales | Tous les types |
-| Chef de division | Vérifie les dossiers, suit les quotas de son domaine | Son ou ses types |
-| Agent de saisie | Crée les brouillons, imprime, traite la boîte de dépôt | Son type (poste dédié) |
-| Agent d’archives | Pilote la reprise de l’historique et le rapprochement avec le Drive | Tous les types ou le sien |
-| Consultant | Consulte les dossiers et les statistiques, sans rien modifier | Selon attribution |
+| Administrateur | Configure l’application, gère les utilisateurs, les modèles, les paramètres et les sauvegardes ; seul à supprimer un dossier établi ou à revenir sur un dossier validé | Tous les types |
+| Directeur | Consulte les dossiers, les statistiques et les rapports ; ne saisit ni ne modifie rien. Son nom reste celui du signataire imprimé | Tous les types |
+| Agent de saisie | Saisit, imprime, indique si le dossier a été validé, annule, traite la boîte de dépôt, reprend l’historique et rapproche le Drive | Ses types |
 
 **Matrice des droits**
 
-| Action | Administrateur | Directeur | Chef de division | Agent de saisie | Agent d’archives | Consultant |
-| --- | --- | --- | --- | --- | --- | --- |
-| Consulter autorisations, importations et quotas | Oui | Oui | Oui | Oui | Oui | Oui |
-| Créer et modifier un brouillon | Non | Non | Oui | Oui | Non | Non |
-| Vérifier un dossier | Non | Oui | Oui | Non | Non | Non |
-| Valider et attribuer le numéro | Non | Oui | Paramétrable | Non | Non | Non |
-| Imprimer et réimprimer | Non | Oui | Oui | Oui | Non | Non |
-| Annuler une autorisation validée | Non | Oui | Non | Non | Non | Non |
-| Gérer importations et quittances | Non | Oui | Oui | Oui | Non | Non |
-| Traiter la boîte de dépôt | Non | Non | Oui | Oui | Oui | Non |
-| Lancer la reprise de l’historique | Oui | Non | Non | Non | Oui | Non |
-| Consulter ou lancer le rapprochement Drive et base | Oui | Consulter | Non | Non | Oui | Non |
-| Statistiques de son périmètre | Oui | Oui | Oui | Oui | Oui | Oui |
-| Statistiques tous types | Oui | Oui | Non | Non | Non | Selon attribution |
-| Gérer opérateurs et itinéraires | Oui | Non | Oui | Oui | Non | Non |
-| Gérer produits, types, signataires, modèles | Oui | Non | Non | Non | Non | Non |
-| Gérer utilisateurs et paramètres | Oui | Non | Non | Non | Non | Non |
-| Consulter le journal d’audit | Oui | Oui | Non | Non | Non | Non |
+| Action | Administrateur | Directeur | Agent de saisie |
+| --- | --- | --- | --- |
+| Consulter autorisations, importations et quotas | Oui | Oui | Oui |
+| Créer et modifier un brouillon | Oui | Non | Oui |
+| Établir le document (attribuer le numéro) | Oui | Non | Oui |
+| Indiquer « Dossier validé » ou « Non validé » | Oui | Non | Oui |
+| Revenir sur un dossier validé | Oui | Non | Non |
+| Imprimer et réimprimer | Oui | Non | Oui |
+| Annuler une autorisation établie | Non | Non | Oui |
+| Supprimer un dossier établi | Oui | Non | Non |
+| Gérer importations et quittances | Oui | Non | Oui |
+| Traiter la boîte de dépôt | Oui | Non | Oui |
+| Lancer la reprise de l’historique | Oui | Non | Oui |
+| Consulter ou lancer le rapprochement Drive et base | Oui | Consulter | Oui |
+| Statistiques de son périmètre | Oui | Oui | Oui |
+| Statistiques tous types | Oui | Oui | Non |
+| Gérer opérateurs et itinéraires | Oui | Non | Oui |
+| Gérer produits, types, signataires, modèles | Oui | Non | Non |
+| Gérer utilisateurs et paramètres | Oui | Non | Non |
+| Consulter le journal d’audit | Oui | Oui | Non |
 
-Le nombre de niveaux de validation (un ou deux) est un paramètre de chaque type de transport. La portée par type est portée par la table de liaison entre utilisateurs et types de transport.
+Il n’y a pas de circuit de validation entre profils. La portée par type est portée par la table de liaison entre utilisateurs et types de transport.
 
 ## Architecture et modes de déploiement
 
@@ -144,7 +145,7 @@ Le passage d’un mode à l’autre ne change que la configuration, l’emplacem
 3. Chaque enregistrement porte un UUID et le code du poste d’origine, pour fusionner plusieurs bases sans conflit.
 4. Les droits sont liés au type de transport.
 5. Drive n’est jamais une base de données : la base reste sur le poste ou le serveur, et Drive reçoit les PDF, les JSON et les sauvegardes.
-6. Un document validé n’est jamais modifié : il est annulé, avec motif, puis remplacé si besoin.
+6. Un document établi n’est jamais modifié : il est annulé, avec motif, puis remplacé si besoin.
 
 **Organisation du Drive**
 
@@ -225,7 +226,7 @@ Seules les zones variables sont saisies ou calculées ; tout le reste est porté
 | Zone du document | Nature | Source de la donnée | Balise |
 | --- | --- | --- | --- |
 | En-tête : République togolaise, ministère, secrétariat général, direction, division, armoiries | Fixe | Modèle | : |
-| N° \_\_\_\_\_\_ BN/DRF/DADRF | Variable | Numéro attribué à la validation | `numero` |
+| N° \_\_\_\_\_\_ BN/DRF/DADRF | Variable | Numéro attribué à l’établissement | `numero` |
 | Titre « Autorisation de transport de planches et chevrons » | Fixe par type | Type de transport | : |
 | Phrase d’ouverture : quantités en lettres et en chiffres, produits, essences | Variable générée | Lignes du transport | `phrase_quantites` |
 | Référence et date de l’autorisation d’importation | Variable | Autorisation d’importation | `import_reference`, `import_date` |
@@ -342,26 +343,26 @@ Vingt règles encadrent la numérotation, les quotas, le cycle de vie des autori
 
 | Réf. | Règle | Détail |
 | --- | --- | --- |
-| RG01 | Numérotation | Le numéro est attribué à la validation, jamais en brouillon. Il est unique par type et par année : compteur suivi du suffixe du type (par exemple « 0123 BN/DRF/DADRF », format à confirmer). La remise à zéro annuelle est un paramètre du type. |
-| RG02 | Compteur | Incrémenté dans la même transaction que la validation, avec verrou de ligne sur la table des compteurs ; index unique sur type, année et numéro. |
+| RG01 | Numérotation | Le numéro est attribué à l’établissement, jamais en brouillon. Il est unique par type et par année : compteur suivi du suffixe du type (par exemple « 0123 BN/DRF/DADRF », format à confirmer). La remise à zéro annuelle est un paramètre du type. |
+| RG02 | Compteur | Incrémenté dans la même transaction que l’établissement, avec verrou de ligne sur la table des compteurs ; index unique sur type, année et numéro. |
 | RG03 | Rattachement | Un transport est lié à une seule autorisation d’importation et à une seule quittance, du même type et du même opérateur. |
-| RG04 | Quota par produit | Pour chaque produit, la quantité du transport ne dépasse pas le total autorisé moins les quantités des transports validés précédents. Sinon, la validation est refusée. |
-| RG05 | Cumuls | Total = quantités autorisées de l’importation ; déjà transportée = transports validés avant celui-ci ; acquittée = quantités de ce transport ; restante = total − déjà transportée − acquittée. Les valeurs sont figées sur le transport à la validation. |
-| RG06 | Ordre des transports | « Avant » se décide par la date et l’heure de validation, dans la même importation. |
-| RG07 | Statuts | Brouillon, à vérifier, validé, imprimé, annulé. Un dossier à vérifier peut être renvoyé en brouillon avec motif. |
-| RG08 | Immutabilité | Un transport validé n’est plus modifiable ; une correction passe par l’annulation puis un nouveau transport. |
-| RG09 | Annulation | Motif obligatoire. Le quota est libéré, le numéro est conservé et marqué annulé (jamais réattribué), le JSON archivé porte le statut annulé. |
+| RG04 | Quota par produit | Pour chaque produit, la quantité du transport ne dépasse pas le total autorisé moins les quantités des transports établis précédents, hors dossiers « non validés ». Sinon, l’établissement est refusé. |
+| RG05 | Cumuls | Total = quantités autorisées de l’importation ; déjà transportée = transports établis avant celui-ci, hors « non validés » ; acquittée = quantités de ce transport ; restante = total − déjà transportée − acquittée. Les valeurs sont figées sur le transport à l’établissement. |
+| RG06 | Ordre des transports | « Avant » se décide par la date et l’heure d’établissement, dans la même importation. |
+| RG07 | Statuts | Brouillon, établie, imprimée, annulée. L’agent établit et imprime lui-même : pas de soumission, de vérification ni de validation par un autre profil. |
+| RG08 | Immutabilité | Un transport établi n’est plus modifiable ; une correction passe par l’annulation puis un nouveau transport. |
+| RG09 | Annulation | Réservée à l’agent de saisie, motif obligatoire. Le quota est libéré, le numéro est conservé et marqué annulé (jamais réattribué), le JSON archivé porte le statut annulé. |
 | RG10 | Validité | Date d’expiration = date de signature + durée du type (7 jours sur le modèle analysé). Un document expiré est signalé. |
-| RG11 | Impression | Le PDF est généré à la validation. Chaque impression et réimpression est comptée et tracée, et reproduit le document à l’identique. |
+| RG11 | Impression | Le PDF est généré à l’établissement. Chaque impression et réimpression est comptée et tracée, et reproduit le document à l’identique. |
 | RG12 | Lettres et formats | Quantités en lettres françaises avec le chiffre entre parenthèses ; « 00 » pour une quantité restante nulle ; dates en toutes lettres. |
-| RG13 | Archivage | À la validation : PDF, JSON et empreinte SHA-256. Si Drive est indisponible, l’archivage est mis en file d’attente et réessayé ; son état est visible. |
+| RG13 | Archivage | À l’établissement : PDF, JSON et empreinte SHA-256. Si Drive est indisponible, l’archivage est mis en file d’attente et réessayé ; son état est visible. |
 | RG14 | Boîte de dépôt | Formats acceptés : PDF, JPG, PNG, avec taille maximale. Doublon détecté par empreinte. Traitement en pièce jointe ou en régularisation, ou rejet avec motif. |
 | RG15 | Régularisation | Pour un document déjà numéroté : unicité du numéro contrôlée, compteur ajusté à la plus grande valeur entre le compteur courant et le numéro saisi, source marquée « régularisé ». |
 | RG16 | Reprise de l’historique | Lecture non destructive ; copie avant tout déplacement ; idempotence par empreinte ; traitement chronologique ; documents incohérents envoyés en vérification ; lot annulable. |
-| RG17 | Statistiques | Comptent les transports validés et les documents importés vérifiés ; excluent brouillons et annulés ; distinguent la source (application, importé, régularisé). |
+| RG17 | Statistiques | Comptent les seuls dossiers déclarés validés (saisis ou repris) ; excluent brouillons, annulés, supprimés, « non validés » et sans décision ; distinguent la source (application, importé, régularisé). |
 | RG18 | Alertes de quota | Une importation dont le restant passe sous un seuil paramétrable apparaît en alerte ; elle est soldée quand le restant est nul pour tous les produits. |
 | RG19 | Droits | La portée dépend des types attribués à l’utilisateur ; les actions suivent la matrice des profils. |
-| RG20 | Audit | Création, modification, validation, annulation, impression, import et connexion sont journalisés : qui, quand, quoi, valeurs avant et après. |
+| RG20 | Audit | Création, modification, établissement, décision, annulation, suppression, impression, import et connexion sont journalisés : qui, quand, quoi, valeurs avant et après. |
 
 **Précisions issues des modèles 2 à 4**
 
@@ -374,6 +375,8 @@ Ces règles complètent ou remplacent RG01, RG03 et RG04.
 - RG23. Renouvellement : rattaché à l’autorisation d’origine (numéro et date) ; la chaîne d’origine et de renouvellements reste consultable.
 - RG24. Nombres en lettres : entiers, décimaux (« six virgule sept cent quarante-cinq (6,745) m³ ») et superficies (« cinq (05) ha »), avec le chiffre entre parenthèses.
 - RG25. Bénéficiaire : établissement avec son directeur, ou particulier avec domicile, plusieurs numéros de téléphone et, au besoin, une personne de contact « sous couvert de ».
+- RG26. Décision : une fois le dossier établi, l’agent indique « Dossier validé » ou « Non validé » (« Enregistrer et valider » fait tout en une fois). Sans décision, le dossier n’est pas compté mais sa quantité reste réservée ; « Non validé » la libère et reste corrigeable ; « Validé » ne peut être repris que par l’administrateur. Pour un lot repris, le choix peut être fait pour l’ensemble du lot.
+- RG27. Suppression : un brouillon peut être abandonné par qui le saisit ; un dossier établi n’est supprimé que par l’administrateur, avec motif. Il sort des listes et des statistiques, ses quantités reviennent en stock, son numéro n’est pas réattribué et le JSON archivé le signale supprimé.
 - RG26. Classement : la mention manuscrite « BN » ou « Teck » des modèles 3 et 4 devient un champ de classement, qui peut déterminer le dossier d’archivage (à confirmer).
 
 ## Modèle de données
@@ -385,7 +388,7 @@ Le schéma compte 31 tables applicatives (26 décrites dans les groupes ci-desso
 | Table | Colonnes principales | Contraintes et index |
 | --- | --- | --- |
 | `postes` | id, code, nom, batiment, actif | code unique |
-| `types_transport` | id, code, libelle, suffixe\_numero, longueur\_numero, remise\_zero\_annuelle, validite\_jours, niveaux\_validation (1 ou 2), modele\_document, poste\_id (nullable), actif | code unique |
+| `types_transport` | id, code, libelle, suffixe\_numero, longueur\_numero, remise\_zero\_annuelle, validite\_jours, modele\_document, poste\_id (nullable), actif | code unique |
 | `users` | id, name, email, password, actif, dernier\_acces\_le ; rôles via le paquet de rôles | email unique |
 | `type_transport_user` | user\_id, type\_transport\_id | clé primaire composite |
 | `parametres` | id, cle, valeur, groupe (ville, adresse de la direction, seuil d’alerte de quota, dossier Drive) | cle unique |
@@ -410,8 +413,8 @@ Le schéma compte 31 tables applicatives (26 décrites dans les groupes ci-desso
 | `autorisations_importation` | id, uuid, type\_transport\_id, operateur\_id, reference, date\_autorisation, provenance\_localite, provenance\_pays, statut (ouverte, soldee, annulee), source, verifie, poste\_id, observations, created\_by, suppression logique | reference unique ; index (type\_transport\_id, statut) |
 | `lignes_importation` | id, autorisation\_importation\_id, produit\_id, quantite\_autorisee | unique (autorisation\_importation\_id, produit\_id) |
 | `quittances` | id, uuid, autorisation\_importation\_id, numero, date\_quittance, montant (nullable), observations | numero unique |
-| `transports` | id, uuid, type\_transport\_id, annee, numero\_seq (nullable avant validation), numero\_complet (nullable), autorisation\_importation\_id, quittance\_id, operateur\_id, itineraire\_id (nullable), itineraire\_texte, vehicule (nullable), prefecture\_suivi\_id (nullable), signataire\_id (nullable), statut, date\_signature, date\_expiration, valide\_par, valide\_le, nb\_impressions, derniere\_impression\_le, motif\_annulation, annule\_par, annule\_le, source, verifie, poste\_id, chemin\_archive, sha256\_pdf, created\_by, suppression logique | unique (type\_transport\_id, annee, numero\_seq) ; numero\_complet unique ; index (autorisation\_importation\_id, statut) |
-| `lignes_transport` | id, transport\_id, produit\_id, quantite, total\_autorise, deja\_transporte, restant (les trois derniers sont l’instantané figé à la validation) | unique (transport\_id, produit\_id) |
+| `transports` | id, uuid, type\_transport\_id, annee, numero\_seq (nullable avant établissement), numero\_complet (nullable), autorisation\_importation\_id, quittance\_id, operateur\_id, itineraire\_id (nullable), itineraire\_texte, vehicule (nullable), prefecture\_suivi\_id (nullable), signataire\_id (nullable), statut, dossier\_valide (oui, non, en attente), date\_signature, date\_expiration, valide\_par, valide\_le, nb\_impressions, derniere\_impression\_le, motif\_annulation, annule\_par, annule\_le, source, verifie, poste\_id, chemin\_archive, sha256\_pdf, created\_by, suppression logique | unique (type\_transport\_id, annee, numero\_seq) ; numero\_complet unique ; index (autorisation\_importation\_id, statut) |
+| `lignes_transport` | id, transport\_id, produit\_id, quantite, total\_autorise, deja\_transporte, restant (les trois derniers sont l’instantané figé à l’établissement) | unique (transport\_id, produit\_id) |
 | `compteurs_numero` | id, type\_transport\_id, annee, dernier\_numero | unique (type\_transport\_id, annee) |
 
 **Groupe 4. Documents et flux Drive**
@@ -420,7 +423,7 @@ Le schéma compte 31 tables applicatives (26 décrites dans les groupes ci-desso
 | --- | --- | --- |
 | `fichiers_archive` | id, uuid, objet\_type, objet\_id (relation polymorphe), nature (pdf, json, docx, piece\_jointe, scan), chemin, drive\_file\_id (nullable), sha256, taille | index (objet\_type, objet\_id) ; index sha256 |
 | `documents_entrants` | id, uuid, nom\_fichier, extension, chemin\_source, drive\_file\_id (nullable), deposant (nullable), sha256, taille, depose\_le, statut (nouveau, en\_traitement, valide, rejete, doublon), type\_transport\_id (nullable), cas (piece\_jointe, regularisation), objet\_type et objet\_id (nullable), motif\_rejet, traite\_par, traite\_le | index sha256 ; index statut |
-| `lots_import` | id, uuid, dossier\_source, lance\_par, debut\_le, fin\_le, statut, total\_fichiers, total\_valides, total\_a\_verifier, total\_rejetes, notes |  |
+| `lots_import` | id, uuid, dossier\_source, lance\_par, debut\_le, fin\_le, statut, total\_fichiers, total\_valides, total\_a\_verifier, total\_rejetes, dossier\_valide (choix pour le lot), notes |  |
 | `elements_import` | id, lot\_id, chemin, nom\_fichier, extension, sha256, statut (a\_analyser, analyse, a\_verifier, valide, rejete, doublon, erreur), type\_detecte, donnees\_extraites (JSON), anomalies (JSON), score\_confiance, transport\_id (nullable), verifie\_par, verifie\_le, message\_erreur | unique (lot\_id, sha256) ; index (lot\_id, statut) |
 | `executions_consolidation` | id, poste\_code (nullable), dossier, debut\_le, fin\_le, fichiers\_lus, importes, ignores, erreurs |  |
 | `anomalies_rapprochement` | id, type (pdf\_manquant, empreinte\_differente, json\_orphelin, trou\_numerotation, doublon\_numero), transport\_id (nullable), chemin (nullable), detectee\_le, resolue\_le, resolue\_par, commentaire | index (type, resolue\_le) |
@@ -442,7 +445,7 @@ Le schéma compte 31 tables applicatives (26 décrites dans les groupes ci-desso
 
 **Vues SQL pour les statistiques**
 
-- `v_solde_importation` : par autorisation d’importation et par produit, quantité autorisée, quantité transportée (transports validés) et restant.
+- `v_solde_importation` : par autorisation d’importation et par produit, quantité autorisée, quantité transportée (transports établis, hors « non validés ») et restant.
 - `v_transports_mensuels` : par type, année, mois, produit et opérateur, nombre d’autorisations et quantités.
 
 **Évolutions du schéma issues des modèles 2 à 4**
@@ -476,7 +479,6 @@ L’application s’organise en huit menus ; pour chaque sous-menu, le tableau p
 2. Autorisations de transport
    - Liste et recherche
    - Nouvelle autorisation
-   - À vérifier et à valider
    - Aperçu et impression
    - Annulations
 3. Importations et quittances
@@ -522,26 +524,25 @@ L’application s’organise en huit menus ; pour chaque sous-menu, le tableau p
 
 | Sous-menu | Informations affichées | Actions attendues | Profils |
 | --- | --- | --- | --- |
-| Vue d’ensemble | Compteurs du périmètre de l’utilisateur : brouillons, à vérifier, validées, annulées (jour et mois) ; documents en attente dans la boîte de dépôt ; importations proches de l’épuisement ; dernières autorisations émises (numéro, opérateur, statut) ; autorisations expirant sous deux jours ; état de l’archivage Drive (dernier dépôt, file en attente) ; anomalies de rapprochement non résolues | Ouvrir un dossier depuis une ligne ; créer une nouvelle autorisation (raccourci) ; actualiser la boîte de dépôt ; filtrer par période et par type | Tous |
+| Vue d’ensemble | Compteurs du périmètre de l’utilisateur : brouillons, en attente de décision, validées, annulées (jour et mois) ; documents en attente dans la boîte de dépôt ; importations proches de l’épuisement ; dernières autorisations émises (numéro, opérateur, statut) ; autorisations expirant sous deux jours ; état de l’archivage Drive (dernier dépôt, file en attente) ; anomalies de rapprochement non résolues | Ouvrir un dossier depuis une ligne ; créer une nouvelle autorisation (raccourci) ; actualiser la boîte de dépôt ; filtrer par période et par type | Tous |
 
 ### Menu 2. Autorisations de transport
 
 | Sous-menu | Informations affichées | Actions attendues | Profils |
 | --- | --- | --- | --- |
-| Liste et recherche | Tableau : numéro complet, type, date de signature, opérateur, référence d’importation, résumé des produits, statut, date d’expiration, source ; filtres : type, année, statut, opérateur, période, numéro, importation, source ; compteurs par statut | Ouvrir une autorisation ; en créer une ; trier et filtrer ; exporter la liste en Excel ; dupliquer en brouillon ; imprimer ou réimprimer ; annuler (selon les droits) | Tous (lecture), agent, chef, directeur (actions) |
+| Liste et recherche | Tableau : numéro complet, type, date de signature, opérateur, référence d’importation, résumé des produits, statut, date d’expiration, source ; filtres : type, année, statut, opérateur, période, numéro, importation, source ; compteurs par statut | Ouvrir une autorisation ; en créer une ; trier et filtrer ; exporter la liste en Excel ; dupliquer en brouillon ; imprimer ou réimprimer ; annuler (selon les droits) | Tous (lecture), agent, chef (actions) |
 | Nouvelle autorisation | Assistant en cinq étapes. 1. Type (présélectionné sur le poste) et autorisation d’importation ouverte de l’opérateur, avec sa jauge. 2. Quittance : choix d’une quittance existante ou création (numéro, date, montant). 3. Produits et quantités : une ligne par produit de l’importation avec autorisé, déjà transporté, restant et quantité à saisir ; contrôle immédiat du dépassement ; total par ligne. 4. Itinéraire (modèle modifiable), véhicule facultatif, préfecture de suivi. 5. Récapitulatif : texte de la phrase d’ouverture généré, cumuls calculés, aperçu, liste des erreurs bloquantes | Enregistrer en brouillon ; revenir à l’étape précédente ; soumettre à vérification (ou valider directement si un seul niveau) ; abandonner la saisie | Agent, chef |
-| À vérifier et à valider | File des dossiers en attente, par statut ; pour le dossier ouvert : résumé, cumuls avant et après, avertissements, aperçu du document, historique des commentaires | Marquer vérifié ; renvoyer en brouillon avec motif ; valider (attribue le numéro et la date, génère le PDF et le JSON, lance l’archivage Drive) | Chef, directeur |
-| Aperçu et impression | Aperçu du PDF archivé ; numéro, date de signature, date d’expiration ; nombre d’impressions et date de la dernière ; état de l’archivage Drive ; code QR | Imprimer ; télécharger le PDF ou le Word ; réimprimer (compteur incrémenté) ; relancer l’archivage en cas d’échec ; en mode papier pré-imprimé, régler le décalage | Agent, chef, directeur |
-| Annulations | Liste des autorisations annulées : numéro, motif, auteur, date, quantités rendues au quota | Annuler une autorisation validée (motif obligatoire, confirmation) ; consulter le détail ; créer un nouveau transport à partir d’une autorisation annulée | Directeur (annuler), lecture pour les autres |
+| Aperçu et impression | Aperçu du PDF archivé ; numéro, date de signature, date d’expiration ; nombre d’impressions et date de la dernière ; état de l’archivage Drive ; code QR | Imprimer ; télécharger le PDF ou le Word ; réimprimer (compteur incrémenté) ; relancer l’archivage en cas d’échec ; en mode papier pré-imprimé, régler le décalage | Agent, chef, administrateur |
+| Annulations | Liste des autorisations annulées : numéro, motif, auteur, date, quantités rendues au quota | Annuler une autorisation établie (motif obligatoire, confirmation) ; consulter le détail ; créer un nouveau transport à partir d’une autorisation annulée | Agent de saisie (annuler), lecture pour les autres |
 
 ### Menu 3. Importations et quittances
 
 | Sous-menu | Informations affichées | Actions attendues | Profils |
 | --- | --- | --- | --- |
-| Autorisations d’importation | Liste : référence, date, opérateur, provenance, type, total autorisé, transporté, restant, statut (ouverte, soldée, annulée), source, nombre de transports ; filtres par type, opérateur, statut et période | Ouvrir la fiche ; créer une importation ; filtrer ; exporter ; marquer une importation annulée (motif) | Agent, chef, directeur (actions), tous (lecture) |
-| Fiche d’importation | Référence, date, opérateur (avec création rapide), provenance (localité, pays), type de transport, lignes (produit, quantité autorisée), pièces jointes (scan de l’autorisation), observations, transports rattachés | Enregistrer ; ajouter ou supprimer une ligne de produit ; joindre une pièce ; modifier une quantité autorisée avec motif, sans passer sous la quantité déjà transportée | Agent, chef, directeur |
+| Autorisations d’importation | Liste : référence, date, opérateur, provenance, type, total autorisé, transporté, restant, statut (ouverte, soldée, annulée), source, nombre de transports ; filtres par type, opérateur, statut et période | Ouvrir la fiche ; créer une importation ; filtrer ; exporter ; marquer une importation annulée (motif) | Agent, chef (actions), tous (lecture) |
+| Fiche d’importation | Référence, date, opérateur (avec création rapide), provenance (localité, pays), type de transport, lignes (produit, quantité autorisée), pièces jointes (scan de l’autorisation), observations, transports rattachés | Enregistrer ; ajouter ou supprimer une ligne de produit ; joindre une pièce ; modifier une quantité autorisée avec motif, sans passer sous la quantité déjà transportée | Agent, chef |
 | Suivi des quotas | Pour chaque importation ouverte : jauge par produit (autorisé, transporté, restant, pourcentage) ; liste des transports de l’importation (numéro, date, quantités, statut) ; seuil d’alerte | Filtrer (opérateur, type, restant sous le seuil) ; ouvrir un transport ; créer un transport pour l’importation ; exporter le relevé de quota en PDF ou Excel | Tous |
-| Quittances | Numéro, date, montant, importation, transport lié ou « non utilisée », pièce jointe | Créer ou modifier une quittance non utilisée ; joindre le scan ; rechercher par numéro ; consulter les quittances déjà utilisées | Agent, chef, directeur |
+| Quittances | Numéro, date, montant, importation, transport lié ou « non utilisée », pièce jointe | Créer ou modifier une quittance non utilisée ; joindre le scan ; rechercher par numéro ; consulter les quittances déjà utilisées | Agent, chef |
 
 ### Menu 4. Documents et Drive
 
@@ -556,8 +557,8 @@ L’application s’organise en huit menus ; pour chaque sous-menu, le tableau p
 | Sous-menu | Informations affichées | Actions attendues | Profils |
 | --- | --- | --- | --- |
 | Nouveau lot | Choix du dossier source dans l’arborescence Drive ; options : copier sans déplacer (par défaut), période, type probable ; nombre de fichiers trouvés par extension (.doc, .docx, autres) ; confirmation qu’une sauvegarde du Drive existe | Lancer l’inventaire ; lancer le pilote sur un échantillon ; lancer l’analyse complète en tâche de fond | Archives, administrateur |
-| Suivi des lots | Liste des lots : date, source, total de fichiers, validés, à vérifier, rejetés, en erreur ; progression | Ouvrir un lot ; relancer l’analyse des fichiers en erreur ; annuler un lot (supprime les enregistrements créés par ce lot et laisse les originaux) ; exporter le rapport | Archives, administrateur |
-| Vérification des documents | Deux volets : à gauche le document (Word converti en PDF), à droite les champs lus (type, numéro, date, opérateur, importation, quittance, itinéraire, lignes) ; indicateurs : cohérence des sommes, numéro déjà existant, doublon, score de confiance ; filtres par statut, score et anomalie | Corriger un champ ; valider (création des enregistrements, rangement, JSON) ; rejeter avec motif ; marquer doublon et choisir la version retenue ; passer au document suivant | Archives, chef |
+| Suivi des lots | Liste des lots : date, source, total de fichiers, validés, à vérifier, rejetés, en erreur ; progression | Ouvrir un lot ; déclarer tout le lot validé ou non validé ; relancer l’analyse des fichiers en erreur ; annuler un lot (supprime les enregistrements créés par ce lot et laisse les originaux) ; exporter le rapport | Archives, administrateur |
+| Vérification des documents | Deux volets : à gauche le document (Word converti en PDF), à droite les champs lus (type, numéro, date, opérateur, importation, quittance, itinéraire, lignes) ; indicateurs : cohérence des sommes, numéro déjà existant, doublon, score de confiance ; filtres par statut, score et anomalie | Corriger un champ ; indiquer si le dossier a été validé ; reprendre (création des enregistrements, rangement, JSON) ; rejeter avec motif ; marquer doublon et choisir la version retenue ; passer au document suivant | Archives, chef |
 | Rapport de migration | Synthèse par année et par type : fichiers lus, validés, rejetés, doublons, anomalies ; trous de numérotation ; compteurs repositionnés ; quotas reconstitués | Exporter en PDF ou Excel ; recalculer cumuls et compteurs ; clôturer la migration | Archives, administrateur ; directeur en lecture |
 
 ### Menu 6. Statistiques
@@ -577,7 +578,7 @@ L’application s’organise en huit menus ; pour chaque sous-menu, le tableau p
 | Opérateurs | Liste : raison sociale, directeur, téléphone, nombre d’importations, actif ; fiche d’un opérateur | Créer ; modifier ; désactiver ; fusionner deux doublons ; rechercher | Agent, chef, administrateur |
 | Produits | Code, désignation longue, libellé court, essence, unité, rangs d’affichage (phrase d’ouverture et détail), types associés, actif | Créer ; modifier ; désactiver ; associer à des types ; réordonner l’affichage | Administrateur |
 | Itinéraires | Libellé, étapes ordonnées, type associé, actif | Créer ; modifier les étapes (ordre par glisser-déposer) ; dupliquer ; désactiver | Agent, chef, administrateur |
-| Types de transport | Code, libellé, suffixe du numéro, longueur, remise à zéro annuelle, validité en jours, niveaux de validation, modèle de document, poste, produits associés ; compteurs par année | Créer ; modifier les paramètres (un changement de suffixe ne s’applique qu’aux prochains numéros) ; associer les produits ; activer ou désactiver | Administrateur |
+| Types de transport | Code, libellé, suffixe du numéro, longueur, remise à zéro annuelle, validité en jours, modèle de document, poste, produits associés ; compteurs par année | Créer ; modifier les paramètres (un changement de suffixe ne s’applique qu’aux prochains numéros) ; associer les produits ; activer ou désactiver | Administrateur |
 | Signataires et copies | Signataires (nom, grade, fonction, période, actif) ; liste de copie de chaque type | Créer un signataire ; désigner le signataire en vigueur ; clôturer une période ; ajouter et ordonner les destinataires de copie | Administrateur |
 | Préfectures de suivi | Nom, intitulé du directeur, poste frontalier | Créer ; modifier ; désactiver ; définir la préfecture par défaut d’un type | Administrateur |
 
@@ -593,19 +594,19 @@ L’application s’organise en huit menus ; pour chaque sous-menu, le tableau p
 
 ### Menu 9. Autorisations de coupe et de dégagement
 
-Les écrans « À vérifier et à valider », « Aperçu et impression » et « Annulations » du menu 2 s’appliquent aussi à cette famille ; un filtre « famille » les sépare.
+Les écrans « Aperçu et impression » et « Annulations » du menu 2 s’appliquent aussi à cette famille ; un filtre « famille » les sépare.
 
 | Sous-menu | Informations affichées | Actions attendues | Profils |
 | --- | --- | --- | --- |
-| Liste et recherche | Numéro complet, type, date de signature, bénéficiaire, essences (résumé), nombre de pieds, volume, superficie, préfecture, statut, source, classement ; filtres par type, année, statut, bénéficiaire, préfecture et période | Ouvrir ; créer ; filtrer ; exporter en Excel ; renouveler ; imprimer ou réimprimer | Tous (lecture), agent, chef, directeur (actions) |
+| Liste et recherche | Numéro complet, type, date de signature, bénéficiaire, essences (résumé), nombre de pieds, volume, superficie, préfecture, statut, source, classement ; filtres par type, année, statut, bénéficiaire, préfecture et période | Ouvrir ; créer ; filtrer ; exporter en Excel ; renouveler ; imprimer ou réimprimer | Tous (lecture), agent, chef (actions) |
 | Nouvelle autorisation | Assistant en cinq étapes. 1. Type (coupe d’éclaircie sélective, renouvellement de dégagement, autres) et classement. 2. Bénéficiaire : particulier ou établissement, domicile, téléphones. 3. Références « Vu » : liste ordonnée (demande, attestation, procès-verbal, fiche d’étude, constat, confirmation) avec nature, numéro, date, structure émettrice et avis ; le décret fixe s’affiche en rappel. 4. Objet : essences, nombre de pieds, volume (m³), superficie (ha), lieu-dit, commune, préfecture, région. 5. Récapitulatif : texte généré (nombres en lettres), aperçu, erreurs bloquantes | Enregistrer en brouillon ; ajouter, réordonner ou supprimer une référence ; soumettre à vérification ; abandonner la saisie | Agent, chef |
-| Renouvellements | Autorisations d’origine renouvelables (numéro, date, bénéficiaire, statut) ; chaîne d’origine et de renouvellements | Créer un renouvellement pré-rempli à partir de l’autorisation d’origine ; consulter la chaîne | Agent, chef, directeur |
+| Renouvellements | Autorisations d’origine renouvelables (numéro, date, bénéficiaire, statut) ; chaîne d’origine et de renouvellements | Créer un renouvellement pré-rempli à partir de l’autorisation d’origine ; consulter la chaîne | Agent, chef |
 
 **Compléments au menu 7 (Référentiels)**
 
 | Sous-menu | Informations affichées | Actions attendues | Profils |
 | --- | --- | --- | --- |
-| Types d’autorisation (ex. types de transport) | Code, libellé, famille, série du numéro, suivi de quota, validité, niveaux de validation, modèle de document, définition des champs | Créer ; modifier ; activer ou désactiver | Administrateur |
+| Types d’autorisation (ex. types de transport) | Code, libellé, famille, série du numéro, suivi de quota, validité, modèle de document, définition des champs | Créer ; modifier ; activer ou désactiver | Administrateur |
 | Structures de suivi (ex. préfectures de suivi) | Nature (direction régionale, direction préfectorale, secteur ODEF), code court, intitulé, région, préfecture | Créer ; modifier ; désactiver ; définir la structure par défaut d’une zone | Administrateur |
 | Essences | Nom commun, nom scientifique, actif | Créer ; modifier ; désactiver | Administrateur |
 | Opérateurs (complément) | Type de personne (établissement ou particulier), domicile, téléphones, personne de contact « sous couvert de » | Renseigner ces champs à la création et à la modification | Agent, chef, administrateur |
@@ -665,7 +666,7 @@ L’application n’étant pas encore développée, ces évolutions s’intègre
 - Moteur InnoDB (transactions et verrous), jeu de caractères utf8mb4.
 - Quantités en entier non signé ; UUID uniques ; JSON pour les données extraites et le journal ; statuts en chaîne courte indexée.
 - Clés étrangères métier en suppression restreinte ; cascade uniquement pour les lignes d’un brouillon.
-- Suppression logique sur importations et transports ; aucun transport validé n’est supprimé physiquement.
+- Suppression logique sur importations et transports ; aucun transport établi n’est supprimé physiquement.
 
 **Exemple : compteur et numérotation transactionnelle**
 
@@ -679,7 +680,7 @@ Schema::create('compteurs_numero', function (Blueprint $table) {
     $table->unique(['type_transport_id', 'annee']);
 });
 
-// NumberingService : attribution du numéro à la validation
+// NumberingService : attribution du numéro à l’établissement
 DB::transaction(function () use ($transport, $annee) {
     CompteurNumero::firstOrCreate([
         'type_transport_id' => $transport->type_transport_id,
@@ -723,7 +724,7 @@ DB::transaction(function () use ($transport, $annee) {
 | 3. Lecture | Extraction du texte et de la mise en forme (zones colorées ou surlignées, si elles existent dans le Word) ; détection du type par le titre ; extraction des champs | `donnees_extraites` et `anomalies` renseignées |
 | 4. Contrôles | Sommes par produit, cumuls, numéro unique, dates plausibles, importation retrouvée ; calcul d’un score de confiance | Statut : à vérifier, ou validé automatiquement selon le seuil |
 | 5. Vérification | Écran à deux volets : correction, validation ou rejet | Enregistrement marqué vérifié |
-| 6. Validation et rangement | Création des enregistrements (source « importé ») ; copie vers `<Type>/<Année>/` ; écriture du JSON et de l’empreinte | Fichiers d’archive enregistrés |
+| 6. Reprise et rangement | Création des enregistrements (source « importé ») ; copie vers `<Type>/<Année>/` ; écriture du JSON et de l’empreinte | Fichiers d’archive enregistrés |
 | 7. Reconstitution | Traitement chronologique par importation : quotas, cumuls et compteurs positionnés sur le plus grand numéro trouvé | Rapport des écarts entre cumuls lus dans le document et cumuls recalculés |
 | 8. Rapport et clôture | Rapport par année et par type ; trous de numérotation ; clôture du lot | Rapport exportable |
 
@@ -734,11 +735,11 @@ DB::transaction(function () use ($transport, $annee) {
 - Pilote d’abord : une cinquantaine de documents par année pour mesurer le taux de lecture réussie (objectif proposé : 90 % sans correction, à valider), avant l’analyse complète.
 - Traitement du plus ancien au plus récent.
 - Un lot peut être annulé en bloc : seuls les enregistrements qu’il a créés sont supprimés.
-- Les statistiques n’utilisent que les documents marqués vérifiés.
+- Les statistiques n’utilisent que les documents déclarés validés, un par un ou pour tout le lot.
 
 **C. Passage d’un mode de déploiement à l’autre**
 
-1. Le poste exporte ses PDF et JSON dans Drive (déjà fait à chaque validation) et une sauvegarde MySQL.
+1. Le poste exporte ses PDF et JSON dans Drive (déjà fait à chaque établissement) et une sauvegarde MySQL.
 2. L’instance centrale ou le serveur importe les JSON par la consolidation (idempotente par UUID) ou restaure la sauvegarde du poste.
 3. L’unicité (type, année, numéro) empêch tout conflit, car un type n’est géré que par un poste.
 4. Les compteurs sont repositionnés sur le plus grand numéro importé de chaque type et année.
@@ -760,7 +761,7 @@ Dix-neuf points restent à confirmer ; les plus structurants sont le nombre de t
 | 8 | L’hébergement en ligne est-il autorisé pour ces données, et Internet est-il fiable dans les trois bâtiments ? | Choix entre les modes A, B et C |
 | 9 | Le papier est-il pré-imprimé ou l’application imprime-t-elle tout ? | Mode d’impression |
 | 10 | Une vérification publique par code QR est-elle souhaitée ? | Mode C et page publique |
-| 11 | La validation se fait-elle en un ou deux niveaux ? | Paramètre `niveaux_validation` |
+| 11 | La validation se fait-elle en un ou deux niveaux ? | **Répondu** : aucun circuit ; l’agent établit puis indique si le dossier a été validé |
 | 12 | Les smartphones déposent-ils des PDF et des photos, ou des Google Docs ? | Boîte de dépôt et accès à l’API Drive |
 
 **Points ajoutés après réception des modèles 2 à 4**

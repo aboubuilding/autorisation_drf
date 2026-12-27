@@ -47,29 +47,48 @@ class QuotaTest extends TestCase
 
         $this->expectException(RegleMetier::class);
         $this->expectExceptionMessage('Dépassement');
-        app(DossierService::class)->soumettre($trop);
+        app(DossierService::class)->etablir($trop, $this->utilisateur('agent_saisie'));
     }
 
-    public function test_un_dossier_soumis_avant_est_refuse_si_le_quota_est_pris_entre_temps(): void
+    public function test_un_brouillon_est_refuse_si_le_quota_est_pris_entre_temps(): void
     {
         $source = $this->source(['PLANCHE_BB_5M' => 100]);
         $circuit = app(DossierService::class);
         $a = $this->brouillon($source, ['PLANCHE_BB_5M' => 70]);
         $b = $this->brouillon($source, ['PLANCHE_BB_5M' => 70]);
-        foreach ([$a, $b] as $t) {
-            $circuit->soumettre($t);
-            $circuit->verifier($t->refresh());
-        }
-        $directeur = $this->utilisateur('directeur');
-        $circuit->valider($a->refresh(), $directeur);
+        $agent = $this->utilisateur('agent_saisie');
+        $circuit->etablir($a, $agent);
 
         try {
-            $circuit->valider($b->refresh(), $directeur);
-            $this->fail('La validation devait être refusée.');
+            $circuit->etablir($b, $agent);
+            $this->fail('L’établissement devait être refusé.');
         } catch (RegleMetier) {
-            $this->assertSame(StatutDossier::AVerifier, $b->refresh()->statut);
+            $this->assertSame(StatutDossier::Brouillon, $b->refresh()->statut);
             $this->assertNull($b->numero_seq);
         }
+    }
+
+    public function test_seuls_les_dossiers_valides_sont_comptes(): void
+    {
+        $source = $this->source(['PLANCHE_BB_5M' => 100]);
+        $circuit = app(DossierService::class);
+        $t = $this->brouillon($source, ['PLANCHE_BB_5M' => 60]);
+        $circuit->etablir($t, $this->utilisateur('agent_saisie'));
+        $restant = fn () => (int) DB::table('v_solde_importation')->where('autorisation_importation_id', $source->id)->value('restant');
+        $compte = fn () => (int) DB::table('v_transports_mensuels')->sum('quantite');
+
+        // En attente de décision : le quota est réservé, rien dans les statistiques
+        $this->assertSame([40, 0], [$restant(), $compte()]);
+        $circuit->decider($t->refresh(), true);
+        $this->assertSame([40, 60], [$restant(), $compte()]);
+        $circuit->decider($t->refresh(), false);
+        $this->assertSame([100, 0], [$restant(), $compte()]);
+
+        // Le quota libéré a été repris par un autre dossier : on ne peut plus revenir à « validé »
+        $this->valider($this->brouillon($source, ['PLANCHE_BB_5M' => 50]));
+        $this->expectException(RegleMetier::class);
+        $this->expectExceptionMessage('Dépassement');
+        $circuit->decider($t->refresh(), true);
     }
 
     public function test_soldee_quand_tout_est_transporte_puis_rouverte_apres_annulation(): void
@@ -101,7 +120,7 @@ class QuotaTest extends TestCase
         $directeur = $this->utilisateur('directeur');
         $t = $this->valider($this->brouillon($source, ['PLANCHE_BB_5M' => 5]), $directeur);
         $disque = Storage::disk('archive');
-        $base = 'TRANSPORT_PLANCHES_CHEVRONS/'.$t->annee.'/TRANSPORT_PLANCHES_CHEVRONS-'.$t->annee.'-0001';
+        $base = 'TRANSPORTS/TRANSPORT_PLANCHES_CHEVRONS/'.$t->annee.'/TRANSPORT_PLANCHES_CHEVRONS-'.$t->annee.'-0001';
 
         $disque->assertExists(["$base.pdf", "$base.json"]);
         $this->assertSame(hash('sha256', $disque->get("$base.pdf")), $t->sha256_pdf);
@@ -140,5 +159,19 @@ class QuotaTest extends TestCase
 
         $this->expectException(RegleMetier::class);
         app(\App\Services\TransportService::class)->enregistrer($t, ['autorisation_importation_id' => $source->id], $this->utilisateur('agent_saisie'));
+    }
+
+    public function test_quantite_deja_transportee_avant_la_mise_en_service(): void
+    {
+        $source = $this->source();
+        $produit = $this->produit('PLANCHE_BB_5M');
+        $ligne = $source->lignes()->where('produit_id', $produit)->first();
+        $ligne->update(['quantite_anterieure' => $ligne->quantite_autorisee - 200]);
+        $t = $this->valider($this->brouillon($source, ['PLANCHE_BB_5M' => 200]), $this->utilisateur('directeur'));
+        $fige = $t->lignes()->where('produit_id', $produit)->first();
+
+        $this->assertSame([(int) $ligne->quantite_autorisee - 200, 0], [(int) $fige->deja_transporte, (int) $fige->restant]);
+        $this->assertSame(0, (int) DB::table('v_solde_importation')->where('autorisation_importation_id', $source->id)->where('produit_id', $produit)->value('restant'));
+        $this->assertNotEmpty(app(QuotaService::class)->depassements($source->fresh(), [$produit => 1]));
     }
 }

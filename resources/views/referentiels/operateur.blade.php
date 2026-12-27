@@ -28,10 +28,21 @@
         @endcan
     </div>
     <div class="col-lg-8">
-        <x-carte titre="Dossiers source" icone="fa-file-import">
+        @php
+            // Quotas par dossier : quota, transporté (autorisations établies), restant
+            $soldes = \Illuminate\Support\Facades\DB::table('v_solde_importation')->whereIn('autorisation_importation_id', $o->sources->pluck('id'))
+                ->groupBy('autorisation_importation_id')->selectRaw('autorisation_importation_id as id, SUM(quantite_autorisee) as quota, SUM(quantite_transportee) as transporte, SUM(restant) as disponible')
+                ->get()->keyBy('id');
+        @endphp
+        <x-carte titre="Dossiers et quotas" icone="fa-file-import">
             <x-table-drf :lignes="$o->sources" :actions="false">
-                <x-slot:entetes><th>Référence</th><th>Type</th><th>Date</th><th>Statut</th></x-slot:entetes>
-                @foreach ($o->sources as $s)<tr data-href="{{ route('sources.show', $s) }}"><td>{{ $s->reference }}</td><td>{{ $s->type->libelle }}</td><td>@date($s->date_autorisation)</td><td><x-badge-statut :statut="$s->statut" /></td></tr>@endforeach
+                <x-slot:entetes><th>Dossier</th><th>Type</th><th class="text-end">Quota</th><th class="text-end">Transporté</th><th class="text-end">Restant</th></x-slot:entetes>
+                @foreach ($o->sources as $s)
+                    @php $q = $soldes[$s->id] ?? null; @endphp
+                    <tr data-href="{{ route('sources.show', $s) }}"><td>{{ $s->reference }}<div><x-badge-statut :statut="$s->statut" /> <span class="sous-texte">@date($s->date_autorisation)</span></div></td><td>{{ $s->type->libelle }}</td>
+                        <td class="text-end">@nombre($q->quota ?? 0)</td><td class="text-end">@nombre($q->transporte ?? 0)</td>
+                        <td class="text-end">@nombre($q->disponible ?? 0)@if ($q && (int) $q->disponible <= 0)<div><span class="badge text-bg-danger">Épuisé</span></div>@endif</td></tr>
+                @endforeach
             </x-table-drf>
         </x-carte>
         <x-carte titre="Autorisations" icone="fa-file-lines">

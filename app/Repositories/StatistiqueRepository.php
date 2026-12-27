@@ -3,18 +3,50 @@
 namespace App\Repositories;
 
 use App\Enums\StatutDossier;
-use App\Models\{Transport, User};
+use App\Models\{AutorisationCoupe, Transport, User};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
-/** Requêtes statistiques (RG17 : validés et importés vérifiés ; ni brouillons ni annulés). */
+/** Requêtes statistiques (seuls les dossiers déclarés validés ; ni brouillons ni annulés). */
 class StatistiqueRepository
 {
+    /**
+     * Actes de coupe et de dégagement validés : totaux par type, mois, région et préfecture.
+     * Les articles (« l’Amou », « la Kozah ») sont ignorés pour regrouper une même préfecture.
+     */
+    public function coupes(User $user, array $f): array
+    {
+        // Totaux calculés par MySQL (GROUP BY) : aucune fiche n'est chargée en mémoire
+        $base = AutorisationCoupe::dansPortee($user)->valides()
+            ->when(! empty($f['type']), fn ($q) => $q->where('type_autorisation_id', $f['type']))
+            ->when(! empty($f['operateur']), fn ($q) => $q->where('beneficiaire_id', $f['operateur']))
+            ->when(! empty($f['source']), fn ($q) => $q->where('source', $f['source']))
+            ->when(! empty($f['du']), fn ($q) => $q->whereDate('date_signature', '>=', $f['du']))
+            ->when(! empty($f['au']), fn ($q) => $q->whereDate('date_signature', '<=', $f['au']))
+            ->when(! empty($f['produit']), fn ($q) => $q->whereRaw('1 = 0'))->toBase();
+        $sommes = 'COUNT(*) nombre, COALESCE(SUM(nb_pieds), 0) pieds, COALESCE(SUM(volume_m3), 0) volume, COALESCE(SUM(superficie_ha), 0) superficie';
+        $grouper = fn (string $expression) => (clone $base)->selectRaw("$expression as cle, $sommes")->groupByRaw($expression)->get();
+        $lieu = fn (?string $v) => Str::ucfirst(trim(preg_replace('/^(l[’\']|la |le |les |des )/iu', '', trim((string) $v)))) ?: 'Non précisé';
+        $totaux = fn ($lignes, string $libelle) => ['libelle' => $libelle, 'nombre' => (int) $lignes->sum('nombre'), 'pieds' => (int) $lignes->sum('pieds'),
+            'volume' => round((float) $lignes->sum('volume'), 3), 'superficie' => round((float) $lignes->sum('superficie'), 2)];
+        // Regroupement final (libellé normalisé) sur les quelques lignes rendues par MySQL
+        $par = fn ($lignes, callable $cle) => $lignes->groupBy(fn ($l) => $cle($l->cle))->map(fn ($g, $k) => $totaux($g, (string) $k))->sortByDesc('nombre')->values();
+        $types = \App\Models\TypeAutorisation::pluck('libelle', 'id');
+
+        return [
+            'total' => $totaux((clone $base)->selectRaw($sommes)->get(), 'Total'),
+            'types' => $par($grouper('type_autorisation_id'), fn ($id) => $types[$id] ?? 'Type inconnu'),
+            'mois' => $par($grouper("DATE_FORMAT(date_signature, '%Y-%m')"), fn ($m) => $m ?? 'Sans date')->sortBy('libelle')->values(),
+            'regions' => $par($grouper('region'), $lieu),
+            'prefectures' => $par($grouper('prefecture'), $lieu),
+        ];
+    }
+
     /** Transports comptés, dans la portée de l'utilisateur et selon les filtres. */
     public function base(User $user, array $f): Builder
     {
-        $q = Transport::query()->dansPortee($user)->emis()
-            ->where(fn ($w) => $w->where('transports.source', 'application')->orWhere('transports.verifie', true));
+        $q = Transport::query()->dansPortee($user)->valides();
         foreach (['type' => 'type_transport_id', 'operateur' => 'operateur_id', 'source' => 'source'] as $cle => $colonne) {
             if (! empty($f[$cle])) {
                 $q->where("transports.$colonne", $f[$cle]);

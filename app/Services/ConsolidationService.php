@@ -66,7 +66,16 @@ class ConsolidationService
         $classe = $type->famille->value === 'coupe' ? AutorisationCoupe::class : Transport::class;
         $annule = $j['statut'] === 'annule';
 
+        $supprime = $j['statut'] === 'supprime';
         if ($existant = $classe::withTrashed()->where('uuid', $j['uuid'])->first()) {
+            if ($supprime && ! $existant->trashed()) {
+                $existant->delete();
+                if ($existant instanceof Transport && $existant->dossierSource) {
+                    $this->quota->majStatut($existant->dossierSource);
+                }
+
+                return true;
+            }
             if ($annule && $existant->statut !== StatutDossier::Annule) {
                 $existant->update(['statut' => StatutDossier::Annule, 'motif_annulation' => $j['annulation']['motif'] ?? 'Annulé sur le poste',
                     'annule_le' => $j['annulation']['date'] ?? now()]);
@@ -80,11 +89,15 @@ class ConsolidationService
             return false;
         }
 
+        if ($supprime) {
+            return false;
+        }
+
         $date = isset($j['date_signature']) ? Carbon::parse($j['date_signature']) : null;
         $commun = [
             'uuid' => $j['uuid'], 'annee' => (int) $j['annee'], 'numero_seq' => (int) $j['numero'], 'numero_complet' => $j['numero_complet'],
             'statut' => $annule ? StatutDossier::Annule : StatutDossier::Valide, 'source' => SourceDonnee::tryFrom($j['source'] ?? '') ?? SourceDonnee::Importe,
-            'verifie' => true, 'poste_id' => $j['poste'] ?? null, 'date_signature' => $date, 'date_expiration' => $j['date_expiration'] ?? null,
+            'verifie' => true, 'dossier_valide' => $j['dossier_valide'] ?? null, 'poste_id' => $j['poste'] ?? null, 'date_signature' => $date, 'date_expiration' => $j['date_expiration'] ?? null,
             'valide_le' => $date, 'sha256_pdf' => $j['sha256_pdf'] ?? null, 'motif_annulation' => $j['annulation']['motif'] ?? null,
             'annule_le' => $j['annulation']['date'] ?? null,
         ];
@@ -116,7 +129,7 @@ class ConsolidationService
                 $produit = Produit::firstOrCreate(['code' => $code], ['designation_longue' => $code, 'libelle_court' => $code]);
                 $autorise = $j['autorisations'][$code] ?? null;
                 if ($autorise !== null) {
-                    $source->lignes()->firstOrCreate(['produit_id' => $produit->id], ['quantite_autorisee' => $autorise]);
+                    $source->lignes()->firstOrCreate(['produit_id' => $produit->id], ['quantite_autorisee' => $autorise, 'quantite_anterieure' => $j['anterieur'][$code] ?? 0]);
                 }
                 $t->lignes()->create(['produit_id' => $produit->id, 'quantite' => (int) ($quantites[$code] ?? 0)]);
             }

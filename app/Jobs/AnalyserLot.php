@@ -17,6 +17,13 @@ class AnalyserLot implements ShouldQueue
 
     public function handle(RepriseService $reprise): void
     {
-        $reprise->analyser(LotImport::findOrFail($this->lotId), null, $this->erreurs);
+        $lot = LotImport::findOrFail($this->lotId);
+        $reprise->analyser($lot, null, $this->erreurs);
+        // Lot de la surveillance : validation automatique (si elle est activée), puis chaque fichier est rangé par type et par année
+        if ($reprise->options($lot)['surveillance'] ?? false) {
+            $surveillance = app(\App\Services\SurveillanceService::class);
+            $surveillance->validerAutomatiquement($lot->refresh());
+            $surveillance->classerCoupes();
+        }
     }
 }

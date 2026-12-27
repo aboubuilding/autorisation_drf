@@ -38,10 +38,29 @@ L'application répond sur http://127.0.0.1:8000.
 php artisan db:seed --class=DemoSeeder
 ```
 
-Comptes `directeur@drf.test`, `chef.division@drf.test`, `agent.saisie@drf.test`, `agent.archives@drf.test`, `consultant@drf.test`,
+Trois profils : administrateur, directeur, agent de saisie. Comptes `directeur@drf.test` et `agent.saisie@drf.test`,
 mot de passe `Demo@2026`. Ne pas charger ce jeu sur une base de production.
 
-L'administrateur configure l'application mais ne saisit ni ne valide d'autorisation (matrice des droits).
+Il n'y a pas de circuit de validation : l'agent saisit, établit (numérote) et imprime, puis indique « Dossier validé » ou « Non validé » (ou fait tout en une fois avec « Enregistrer et valider »). Il est le seul à annuler ; seul l'administrateur peut supprimer un dossier établi ou revenir sur un dossier validé. L'invalidation motivée et le rétablissement sont ouverts aux trois profils. Seuls les dossiers validés (et non invalidés) entrent dans les statistiques. Le compte directeur consulte. Aucun numéro n'est inventé pour un ancien document : les actes repris sans numéro sont « Sans numéro » ; les actes établis par l'application sont numérotés automatiquement. L'application ne suit pas les départs de véhicules.
+
+## Guides d'utilisation
+
+- [Guide de l'administrateur](docs/GUIDE_ADMINISTRATEUR.pdf) (aussi en Word)
+- [Guide de l'agent de saisie](docs/GUIDE_AGENT.pdf) (aussi en Word)
+- [Guide du directeur](docs/GUIDE_DIRECTEUR.pdf) (aussi en Word)
+
+Mis à jour le 26/12/2026 (menus, transports du Drive, importations et quotas, coupe citée, statistiques). Dans l'application, chaque profil télécharge son guide en PDF depuis le menu sous son nom (`/guide`, connexion obligatoire) ; l'administrateur dispose des trois. Les fichiers sont servis depuis `docs/`, qui n'est pas exposé par le serveur web : ils doivent rester présents dans ce dossier.
+
+## Écrans ajoutés
+
+- `/presentation` : page publique de présentation, vue d'abord par un visiteur non connecté.
+- `/saisie-en-masse` : plusieurs brouillons d'un même type en une seule saisie.
+- Reprise : un document est analysé à son ouverture ; aucun numéro n'est proposé quand le fichier n'en porte pas (« Renseigner le numéro » plus tard).
+- Autorisations de transport lues dans le dossier « DRF TRANSPORT » : dans la liste des autorisations de transport (filtre « Origine »), avec leur fiche (`/anciens-transports/{id}`) et l'autorisation de coupe citée quand elle est retrouvée.
+- Menu « Importations et quotas » : autorisations d'importation et suivi des quotas.
+- `/guide` : guide d'utilisation du profil, en PDF.
+
+L'interface utilise IBM Plex Sans, chargée depuis Google Fonts (police du système hors connexion).
 
 ## Tâches planifiées
 
@@ -59,6 +78,9 @@ Sur un poste permanent, créez une tâche du Planificateur Windows qui exécute 
 | `drf:archiver` | relance les archivages en attente | 10 minutes |
 | `drf:sauvegarder` | sauvegarde MySQL vers `_SAUVEGARDES/<Poste>/` | 12 h 30 |
 | `drf:rapprocher` | compare la base et le Drive | 12 h |
+| `drf:surveiller` | détecte les fichiers Word ajoutés dans le dossier des coupes surveillé et dans le dossier des anciens transports | toutes les 15 min (paramètre « Surveillance des dossiers ») |
+| `drf:surveiller --complet` | même passage, en contrôlant aussi les fichiers déjà connus pour reprendre ceux qui ont été modifiés | 2 h |
+| `drf:transports-historiques` | lecture complète du dossier des anciens transports (bouton « Vérifier le dossier ») | à la demande |
 | `drf:consolider` | importe les JSON des postes (mode central, si planifié) | 13 h |
 | `queue:work --stop-when-empty` | file d'attente | chaque minute |
 
@@ -97,7 +119,68 @@ Testez la restauration sur une base à part, puis consignez le test dans Adminis
 3. Reprise → Nouveau lot : inventaire, pilote sur un échantillon, puis analyse complète.
 4. Vérification des documents, rapport de migration, clôture.
 
+Pour chaque document, ou pour tout un lot depuis son suivi, on indique si les dossiers ont été validés.
+
 Les originaux ne sont jamais modifiés ; une copie intacte est placée dans `_HISTORIQUE_ORIGINAUX`.
+
+## Autorisations de transport du Drive (dossier « DRF TRANSPORT »)
+
+1. Administration → Paramètres → Drive : « Dossier DRF TRANSPORT des autorisations de transport », par exemple `H:\Mon Drive\DRF TRANSPORT`.
+2. Autorisations de transport → liste → « Vérifier le Drive », ou en ligne de commande :
+
+```sh
+php artisan drf:transports-historiques            # inventaire, lecture, rangement
+php artisan drf:transports-historiques --lire --limite=50   # essai sur 50 fichiers
+```
+
+- Seuls les fichiers Word (.doc, .docx) dont le chemin contient « transport » sont lus. Les .doc sont lus sans LibreOffice.
+- Les copies d'un même fichier (même nom, même taille, même date) ne sont lues qu'une fois ; un même acte présent dans plusieurs fichiers n'est compté qu'une fois.
+- Pour chaque acte : bénéficiaire, produits et quantités, pièces citées (numéro et date), lieu, itinéraire, taxes, quantités totale, déjà transportée, transportée et restante. Le téléphone n'est pas relevé.
+- Les originaux ne sont jamais modifiés ; une copie est rangée dans `TRANSPORTS/<origine>/<année>/` du dossier des autorisations (les copies faites avant le 24/12/2026 restent dans `_TRANSPORTS_PAR_ANNEE/<année>/<origine>/`).
+- La lecture complète d'un grand dossier prend du temps (environ 0,75 s par fichier sur un Drive en ligne) : elle se poursuit en tâche de fond, par tranches.
+
+## Organisation du dossier des autorisations
+
+```
+Autorisations/
+  COUPES/
+    COUPE_ECLAIRCIE/2026/   COUPE_RASE/2026/   …   (un dossier par type d'autorisation, puis par année)
+    A_CLASSER/2026/                               (fichier repris dont le type n'a pas été reconnu)
+  TRANSPORTS/
+    TRANSPORT_PLANCHES_CHEVRONS/2026/   TRANSPORT_BILLES_TECK/2026/   (transports établis par l'application, ou repris et reconnus comme transports)
+    Avec autorisation de coupe/2022/   Avec autorisation dimportation/2022/   Avec constat ou quitus/…
+    Enlevement/…   Sur demande/…   Autre origine/…                (anciens transports, par origine des produits)
+  _HISTORIQUE_ORIGINAUX/  _SAUVEGARDES/  _A_TRAITER/  …          (dossiers tenus par l'application)
+```
+
+Les documents établis par l'application y sont déposés (`<TYPE>-<année>-<numéro>.pdf` et `.json`). Les dossiers archivés avant cette organisation gardent leur place (`<TYPE>/<année>/` à la racine) ; rien n'a été déplacé.
+
+## Surveillance des dossiers (nouveaux fichiers)
+
+Administration → Paramètres → Drive :
+- « Dossier des coupes surveillé », par exemple `H:\Mon Drive\DOSSIERS_COUPE` ;
+- « Dossier des anciens transports », par exemple `H:\Mon Drive\DRF TRANSPORT` ;
+- « Surveillance des dossiers (minutes) » : 15 par défaut ;
+- « Surveillance : nouveaux actes de coupe » : « À vérifier par l’agent » (par défaut) ou « Validés automatiquement ».
+
+Le planificateur (`php artisan schedule:work`) doit tourner. À chaque passage (environ 15 secondes quand rien n'a changé) :
+- un fichier Word ajouté au dossier des coupes est copié intact dans `_HISTORIQUE_ORIGINAUX`, placé dans un lot de reprise (un lot par sous-dossier, « … (surveillance du jj/mm/aaaa) ») et analysé ; une copie est alors rangée dans `COUPES/<type reconnu>/<année>/`. Il apparaît dans Documents et reprise et dans « Actes sur le Drive », prêt à être vérifié et validé par l'agent. En validation automatique, chaque acte de coupe reconnu (type lu dans le titre, bénéficiaire lu) est validé avec le numéro suivant de l'année et la date du fichier, marqué « non vérifié », et compté dans les statistiques ; un acte identique à un acte enregistré (même type, bénéficiaire, quantités et lieu) est écarté comme doublon ; les autres restent à vérifier par l'agent. Un fichier déjà présent dans un lot (même contenu) n'est pas repris deux fois ;
+- un fichier ajouté au dossier des anciens transports est lu, ses actes relevés et une copie rangée dans `TRANSPORTS/<origine>/<année>/` ; il apparaît dans « Anciens transports ».
+
+Le passage de la nuit (2 h) contrôle aussi la taille et la date des fichiers déjà connus : un fichier modifié à la même place est repris. La dernière exécution est affichée dans Administration → Système.
+
+```sh
+php artisan drf:surveiller             # passage rapide (nouveaux fichiers)
+php artisan drf:surveiller --complet   # avec les fichiers modifiés
+```
+
+## Impression directe (sans fenêtre)
+
+Sur le poste, définir l'imprimante par défaut de Windows puis ouvrir l'application par un raccourci Chrome :
+
+```
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing --user-data-dir="C:\DRF-impression" --app=http://127.0.0.1:8000
+```
 
 ## Tests
 
