@@ -60,7 +60,7 @@ Mis à jour le 26/12/2026 (menus, transports du Drive, importations et quotas, c
 - Menu « Importations et quotas » : autorisations d'importation et suivi des quotas.
 - `/guide` : guide d'utilisation du profil, en PDF.
 
-L'interface utilise IBM Plex Sans, chargée depuis Google Fonts (police du système hors connexion).
+L'interface utilise Kumbh Sans pour le texte et Playfair Display pour les titres, chargées depuis Google Fonts (polices du système hors connexion). Les documents officiels générés en PDF gardent leurs propres polices.
 
 ## Tâches planifiées
 
