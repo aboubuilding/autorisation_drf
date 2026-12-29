@@ -47,6 +47,8 @@
                         'Déjà transportée' => $acte->quantite_deja !== null ? Format::nombre($acte->quantite_deja) : null,
                         'Transportée' => $acte->quantite_transportee !== null ? Format::nombre($acte->quantite_transportee) : null,
                         'Restante' => $acte->quantite_restante !== null ? Format::nombre($acte->quantite_restante) : null,
+                        'Quittance' => $acte->quittance_numero ? 'N° '.$acte->quittance_numero.($acte->quittance_date ? ' du '.Format::date($acte->quittance_date) : '') : 'aucune quittance citée',
+                        'Dossier du Drive' => $acte->dossier_drive,
                     ] as $libelle => $valeur)
                         @continue($valeur === null || $valeur === '')
                         <dt class="col-sm-4">{{ $libelle }}</dt><dd class="col-sm-8">{{ $valeur }}</dd>
@@ -58,6 +60,7 @@
                     @foreach ($coupes as $c)
                         <div @class(['mb-3 pb-3 border-bottom' => ! $loop->last])>
                             <p class="mb-2">Citée dans l’acte : <strong>{{ $c['numero'] ? 'N° '.$c['numero'] : 'numéro non porté' }}</strong>{{ $c['date'] ? ' du '.Format::dateLongue($c['date']) : '' }}</p>
+                            @if ($c['citee'])@include('citees.quota', ['citee' => $c['citee']])@endif
                             @if ($c['coupe'])
                                 @php $k = $c['coupe']; @endphp
                                 <dl class="row mb-2">
@@ -67,15 +70,26 @@
                                     <dt class="col-sm-4">Lieu</dt><dd class="col-sm-8">{{ collect([$k->donnees['localite'] ?? null, $k->commune, $k->prefecture ? 'préfecture : '.$k->prefecture : null])->filter()->implode(', ') ?: '—' }}</dd>
                                     <dt class="col-sm-4">Pieds · volume · superficie</dt><dd class="col-sm-8">@nombre($k->nb_pieds) · {{ Format::nombre($k->volume_m3, 3) }} m³ · {{ Format::nombre($k->superficie_ha, 2) }} ha</dd>
                                 </dl>
-                                <p class="sous-texte mb-2">Autorisation de coupe probable : reconnue d’après la date de signature et le nom du bénéficiaire (les actes de coupe repris ne portent pas de numéro).</p>
+                                <p class="sous-texte mb-2">Autorisation de coupe probable : reconnue d’après le nom du bénéficiaire et la date de signature{{ $c['ecart_jours'] ? ' (écart de '.$c['ecart_jours'].' jour'.($c['ecart_jours'] > 1 ? 's' : '').')' : '' }} ; les actes de coupe repris ne portent pas de numéro.</p>
                                 @if ($c['ecarts'])<div class="alert alert-warning py-2 small mb-2"><i class="fas fa-triangle-exclamation"></i> À vérifier : {{ implode(' ; ', $c['ecarts']) }}.</div>@endif
                                 @can('view', $k)
                                     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#coupe-{{ $k->id }}"><i class="fas fa-tree"></i> Voir l’autorisation de coupe</button>
                                 @endcan
                             @else
-                                <p class="sous-texte mb-2">Cette autorisation de coupe n’a pas été retrouvée parmi les actes de coupe de l’application{{ $c['meme_jour'] ? ' : '.$c['meme_jour'].' acte(s) de coupe signé(s) ce jour-là, pour un autre bénéficiaire ou sans certitude' : '' }}.</p>
+                                <p class="sous-texte mb-2">Le document de cette autorisation de coupe n’a pas été retrouvé parmi les actes de coupe de l’application : elle est seulement mentionnée{{ $c['meme_jour'] ? ' : '.$c['meme_jour'].' acte(s) de coupe signé(s) ce jour-là, pour un autre bénéficiaire ou sans certitude' : '' }}.</p>
                                 @if ($c['lien'])<a class="btn btn-sm btn-outline-primary" href="{{ $c['lien'] }}"><i class="fas fa-magnifying-glass"></i> Voir les actes de coupe du {{ Format::date($c['date']) }}</a>@endif
                             @endif
+                        </div>
+                    @endforeach
+                </x-carte>
+            @endif
+            @if ($importations->isNotEmpty())
+                <x-carte titre="Autorisation d’importation" icone="fa-file-import">
+                    @foreach ($importations as $imp)
+                        <div @class(['mb-3 pb-3 border-bottom' => ! $loop->last])>
+                            <p class="mb-2">Citée dans l’acte : <strong>{{ $imp->reference() }}</strong></p>
+                            @include('citees.quota', ['citee' => $imp])
+                            <p class="sous-texte mb-0">Le Drive ne contient pas les autorisations d’importation : celle-ci est reconstituée à partir des transports qui la citent.</p>
                         </div>
                     @endforeach
                 </x-carte>

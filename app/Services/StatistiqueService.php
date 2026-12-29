@@ -50,6 +50,45 @@ class StatistiqueService
         ];
     }
 
+    /** Lignes affichées au plus par famille sur l'écran du jour (un jour de reprise du Drive peut en compter des milliers). */
+    public const JOUR_LIMITE = 500;
+
+    /**
+     * Activité d'un jour : actes de coupe et de transport signés ce jour-là ou ajoutés ce jour-là (saisis, repris, ou lus
+     * dans le Drive pour les transports), dans la portée de l'utilisateur, les plus récemment ajoutés d'abord.
+     */
+    public function jour(User $user, \Carbon\CarbonInterface $jour): array
+    {
+        $date = $jour->toDateString();
+        $journee = [$jour->copy()->startOfDay(), $jour->copy()->endOfDay()];
+        $duJour = fn (string $table) => fn ($w) => $w->where("$table.date_signature", $date)->orWhereBetween("$table.created_at", $journee);
+
+        $coupes = AutorisationCoupe::dansPortee($user)->where($duJour('autorisations_coupe'));
+        $saisis = Transport::dansPortee($user)->where($duJour('transports'));
+        $types = $user->idsTypesAutorises();
+        $drive = \App\Models\TransportHistorique::query()->where('transports_historiques.statut', 'retenu')
+            ->when($types !== null, fn ($q) => $q->whereIn('type_transport_id', $types))->where($duJour('transports_historiques'));
+
+        $compter = fn (callable $filtre) => $filtre(clone $coupes)->count() + $filtre(clone $saisis)->count();
+        $transports = (clone $saisis)->with('type', 'operateur', 'dossierSource', 'lignes.produit', 'quittance')->latest('created_at')->latest('id')->limit(self::JOUR_LIMITE)->get()
+            ->concat((clone $drive)->with('type', 'citees.coupe')->latest('created_at')->latest('id')->limit(self::JOUR_LIMITE)->get())
+            ->sortByDesc(fn ($t) => $t->created_at)->take(self::JOUR_LIMITE)->values();
+
+        return [
+            'coupes' => (clone $coupes)->with('type', 'beneficiaire', 'essences.essence')->latest('created_at')->latest('id')->limit(self::JOUR_LIMITE)->get(),
+            'transports' => $transports,
+            'chiffres' => [
+                'coupes' => (clone $coupes)->count(),
+                'saisis' => (clone $saisis)->count(),
+                'drive' => (clone $drive)->count(),
+                'pieds' => (int) (clone $coupes)->emis()->sum('nb_pieds'),
+                'volume' => (float) (clone $coupes)->emis()->sum('volume_m3'),
+                'attente' => $compter(fn ($q) => $q->emis()->whereNull('dossier_valide')),
+                'brouillons' => $compter(fn ($q) => $q->where('statut', 'brouillon')),
+            ],
+        ];
+    }
+
     /**
      * Actes de transport lus dans le Drive, valides, dans la portée et sur la période : date de l'acte, ou de la pièce la
      * plus récente qu'il cite ; un acte sans aucune date compte pour son année quand la période couvre des années entières.
@@ -225,7 +264,21 @@ class StatistiqueService
             $donnees['operateurs'] = self::fusionner($donnees['operateurs'], $chiffresDrive['operateurs'], 10);
             $donnees['itineraires'] = self::fusionner($donnees['itineraires'], $chiffresDrive['itineraires'], 10);
             $donnees['sources'] = $donnees['sources']->put('drive', $donnees['drive']);
+            // Actes du Drive : autorisation de coupe ou d'importation citée, quittance citée
+            $donnees['liens'] = \App\Support\CacheDrive::retenir('liens', $user->idsTypesAutorises(), $f, fn () => [
+                'coupe' => (clone $drive)->whereHas('citees', fn ($c) => $c->where('nature', 'coupe'))->count(),
+                'importation' => (clone $drive)->whereHas('citees', fn ($c) => $c->where('nature', 'importation'))->count(),
+                'aucune' => (clone $drive)->whereDoesntHave('citees')->count(),
+                'quittance' => (clone $drive)->whereNotNull('transports_historiques.quittance_numero')->count(),
+            ]);
         }
+        // Quotas des autorisations de coupe et d'importation citées par les transports (date de l'autorisation sur la période)
+        $donnees['quotas'] = \App\Models\AutorisationCitee::dansPortee($user)
+            ->when(! empty($f['du']), fn ($q) => $q->whereDate('date_autorisation', '>=', $f['du']))
+            ->when(! empty($f['au']), fn ($q) => $q->whereDate('date_autorisation', '<=', $f['au']))
+            ->when(! empty($f['type']), fn ($q) => $q->where('type_transport_id', $f['type']))
+            ->toBase()->groupBy('nature', 'statut_quota')->selectRaw('nature, statut_quota, COUNT(*) n')->get()
+            ->groupBy('nature')->map(fn ($l) => $l->pluck('n', 'statut_quota'));
         // Comparaison de deux périodes
         if (! empty($f['du2']) || ! empty($f['au2'])) {
             $g = array_merge($f, ['du' => $f['du2'] ?? null, 'au' => $f['au2'] ?? null]);

@@ -4,6 +4,7 @@ use App\Http\Controllers\{AccueilController, StatistiqueController};
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', AccueilController::class)->name('tableau-de-bord');
+Route::get('/activite-du-jour', [AccueilController::class, 'jour'])->name('jour');
 
 Route::controller(StatistiqueController::class)->prefix('statistiques')->name('statistiques.')->group(function () {
     Route::get('/', 'tableau')->name('tableau');

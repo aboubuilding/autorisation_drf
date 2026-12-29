@@ -59,6 +59,7 @@ Mis à jour le 26/12/2026 (menus, transports du Drive, importations et quotas, c
 - Autorisations de transport lues dans le dossier « DRF TRANSPORT » : dans la liste des autorisations de transport (filtre « Origine »), avec leur fiche (`/anciens-transports/{id}`) et l'autorisation de coupe citée quand elle est retrouvée.
 - Menu « Importations et quotas » : autorisations d'importation et suivi des quotas.
 - `/guide` : guide d'utilisation du profil, en PDF.
+- `/activite-du-jour` : autorisations de coupe et de transport signées ou ajoutées dans la journée (transports lus dans le Drive compris), avec les chiffres du jour ; un jour passé peut être choisi. Ouvert depuis le bouton « Activité du jour » de la vue d'ensemble ; rechargé toutes les cinq minutes quand il montre aujourd'hui.
 
 L'interface utilise Kumbh Sans pour le texte et Playfair Display pour les titres, chargées depuis Google Fonts (polices du système hors connexion). Les documents officiels générés en PDF gardent leurs propres polices.
 
@@ -123,9 +124,9 @@ Pour chaque document, ou pour tout un lot depuis son suivi, on indique si les do
 
 Les originaux ne sont jamais modifiés ; une copie intacte est placée dans `_HISTORIQUE_ORIGINAUX`.
 
-## Autorisations de transport du Drive (dossier « DRF TRANSPORT »)
+## Autorisations de transport du Drive (« DOSSIERS_COUPE » et « TRANSPORT 2014 - 2015 »)
 
-1. Administration → Paramètres → Drive : « Dossier DRF TRANSPORT des autorisations de transport », par exemple `H:\Mon Drive\DRF TRANSPORT`.
+1. Administration → Paramètres → Drive : « Dossier racine des transports du Drive », par exemple `H:\Mon Drive`, et « Dossiers lus » (un par ligne), par exemple `DOSSIERS_COUPE` et `TRANSPORT 2014 - 2015`. Sans dossier listé, tout fichier dont le chemin contient « transport » est lu sous la racine.
 2. Autorisations de transport → liste → « Vérifier le Drive », ou en ligne de commande :
 
 ```sh
@@ -133,10 +134,22 @@ php artisan drf:transports-historiques            # inventaire, lecture, rangeme
 php artisan drf:transports-historiques --lire --limite=50   # essai sur 50 fichiers
 ```
 
-- Seuls les fichiers Word (.doc, .docx) dont le chemin contient « transport » sont lus. Les .doc sont lus sans LibreOffice.
+- Seuls les fichiers Word (.doc, .docx) des dossiers listés sont lus. Les .doc sont lus sans LibreOffice. Un fichier d'un dossier retiré de la liste (ou disparu du Drive) est oublié avec ses actes lors de l'inventaire complet.
+- Un fichier regroupe en général toutes les autorisations d'un même type demandées par un opérateur (par exemple `Transport EXO/<opérateur>.docx`) ; chaque acte est relevé séparément.
 - Les copies d'un même fichier (même nom, même taille, même date) ne sont lues qu'une fois ; un même acte présent dans plusieurs fichiers n'est compté qu'une fois.
 - Pour chaque acte : bénéficiaire, produits et quantités, pièces citées (numéro et date), lieu, itinéraire, taxes, quantités totale, déjà transportée, transportée et restante. Le téléphone n'est pas relevé.
-- Les originaux ne sont jamais modifiés ; une copie est rangée dans `TRANSPORTS/<origine>/<année>/` du dossier des autorisations (les copies faites avant le 24/12/2026 restent dans `_TRANSPORTS_PAR_ANNEE/<année>/<origine>/`).
+- Les originaux ne sont jamais modifiés ; une copie est rangée dans `TRANSPORTS/<sous-dossier du Drive>/<année>/` du dossier des autorisations (par exemple `TRANSPORTS/Transport EXO/2017/`), une copie par année d'acte contenue dans le fichier. Les copies faites avant le 24/12/2026 restent dans `_TRANSPORTS_PAR_ANNEE/<année>/<origine>/`.
+- `php artisan drf:transports-historiques --liens` reconstitue les autorisations citées (voir ci-dessous) ; c'est fait aussi après chaque lecture.
+
+### Autorisations de coupe et d'importation citées, quotas et quittances
+
+Chaque autorisation de transport du Drive est liée à l'autorisation de coupe ou d'importation qu'elle cite (numéro et date lus dans l'acte) et à sa quittance. Plusieurs transports d'une même coupe sont regroupés, ce qui permet de suivre le quota :
+- quantité autorisée = quantité totale portée par les actes ; quantité transportée = cumul « déjà transporté + transporté » du dernier acte ; un acte recopié deux fois n'est compté qu'une fois ; quand une même coupe a été renouvelée avec une autre quantité totale, chaque série est calculée à part puis additionnée ;
+- statut : « Quota non atteint », « Quota atteint », « Quota dépassé » (un acte va au-delà de la quantité totale), ou « Quota inconnu » (aucune quantité totale lue) ;
+- la coupe citée est rattachée à un acte de coupe de l'application (qui ne porte pas de numéro) quand un seul acte du même bénéficiaire a été signé dans les 30 jours qui précèdent ou suivent la date citée ; l'écart en jours est affiché ;
+- le Drive ne contient pas les autorisations d'importation : elles sont reconstituées depuis les transports qui les citent et présentées dans Importations et quotas avec la mention « Reconstituée depuis le Drive ».
+
+Écrans : Autorisations de coupe → « Quotas des coupes citées par les transports » ; Importations et quotas → « Reconstituées depuis le Drive » ; colonne « Liée à » des listes de transports (lien vers l'acte de coupe s'il existe, sinon simple mention ; numéro de quittance) ; carte « Autorisations de transport liées » dans le détail d'un acte de coupe ; cartes « Autorisations liées » et quotas dans les statistiques.
 - La lecture complète d'un grand dossier prend du temps (environ 0,75 s par fichier sur un Drive en ligne) : elle se poursuit en tâche de fond, par tranches.
 
 ## Organisation du dossier des autorisations
@@ -148,8 +161,7 @@ Autorisations/
     A_CLASSER/2026/                               (fichier repris dont le type n'a pas été reconnu)
   TRANSPORTS/
     TRANSPORT_PLANCHES_CHEVRONS/2026/   TRANSPORT_BILLES_TECK/2026/   (transports établis par l'application, ou repris et reconnus comme transports)
-    Avec autorisation de coupe/2022/   Avec autorisation dimportation/2022/   Avec constat ou quitus/…
-    Enlevement/…   Sur demande/…   Autre origine/…                (anciens transports, par origine des produits)
+    Transport EXO/2017/   AUTORISATION DIMPORTATION/2019/   …      (transports du Drive, par sous-dossier du Drive puis par année)
   _HISTORIQUE_ORIGINAUX/  _SAUVEGARDES/  _A_TRAITER/  …          (dossiers tenus par l'application)
 ```
 
@@ -158,14 +170,14 @@ Les documents établis par l'application y sont déposés (`<TYPE>-<année>-<num
 ## Surveillance des dossiers (nouveaux fichiers)
 
 Administration → Paramètres → Drive :
-- « Dossier des coupes surveillé », par exemple `H:\Mon Drive\DOSSIERS_COUPE` ;
-- « Dossier des anciens transports », par exemple `H:\Mon Drive\DRF TRANSPORT` ;
+- « Dossiers des coupes surveillés » (un par ligne), par exemple `H:\Mon Drive\DOSSIERS_COUPE` et `H:\Mon Drive\TRANSPORT 2014 - 2015\AUTORISATION DE COUPE` ;
+- les dossiers des transports du Drive (voir plus haut) ;
 - « Surveillance des dossiers (minutes) » : 15 par défaut ;
 - « Surveillance : nouveaux actes de coupe » : « À vérifier par l’agent » (par défaut) ou « Validés automatiquement ».
 
 Le planificateur (`php artisan schedule:work`) doit tourner. À chaque passage (environ 15 secondes quand rien n'a changé) :
 - un fichier Word ajouté au dossier des coupes est copié intact dans `_HISTORIQUE_ORIGINAUX`, placé dans un lot de reprise (un lot par sous-dossier, « … (surveillance du jj/mm/aaaa) ») et analysé ; une copie est alors rangée dans `COUPES/<type reconnu>/<année>/`. Il apparaît dans Documents et reprise et dans « Actes sur le Drive », prêt à être vérifié et validé par l'agent. En validation automatique, chaque acte de coupe reconnu (type lu dans le titre, bénéficiaire lu) est validé avec le numéro suivant de l'année et la date du fichier, marqué « non vérifié », et compté dans les statistiques ; un acte identique à un acte enregistré (même type, bénéficiaire, quantités et lieu) est écarté comme doublon ; les autres restent à vérifier par l'agent. Un fichier déjà présent dans un lot (même contenu) n'est pas repris deux fois ;
-- un fichier ajouté au dossier des anciens transports est lu, ses actes relevés et une copie rangée dans `TRANSPORTS/<origine>/<année>/` ; il apparaît dans « Anciens transports ».
+- un fichier ajouté aux dossiers des transports est lu, ses actes relevés, les autorisations citées et leurs quotas recalculés, et une copie rangée dans `TRANSPORTS/<sous-dossier du Drive>/<année>/`.
 
 Le passage de la nuit (2 h) contrôle aussi la taille et la date des fichiers déjà connus : un fichier modifié à la même place est repris. La dernière exécution est affichée dans Administration → Système.
 

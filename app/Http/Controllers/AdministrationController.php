@@ -25,8 +25,9 @@ class AdministrationController extends Controller
             'depot_taille_max_mo' => ['Taille maximale d’un dépôt (Mo)', 'number', 'required|integer|min:1|max:100'],
             'archive_dossier_classement' => ['Sous-dossier par classement', 'select', 'required|in:0,1', ['0' => 'Non', '1' => 'Oui']],
             'archive_docx' => ['Déposer aussi le Word', 'select', 'required|in:0,1', ['0' => 'Non', '1' => 'Oui']],
-            'transports_historiques_racine' => ['Dossier DRF TRANSPORT des autorisations de transport (lu sans être modifié)', 'text', 'nullable|string|max:500'],
-            'coupes_surveillees_racine' => ['Dossier des coupes surveillé (nouveaux fichiers repris)', 'text', 'nullable|string|max:500'],
+            'transports_historiques_racine' => ['Dossier du Drive où lire les autorisations de transport (lu sans être modifié)', 'text', 'nullable|string|max:500'],
+            'transports_historiques_dossiers' => ['Sous-dossiers lus pour les transports (un par ligne ; vide : tout le dossier)', 'textarea', 'nullable|string|max:2000'],
+            'coupes_surveillees_racine' => ['Dossiers des coupes surveillés (un par ligne ; nouveaux fichiers repris)', 'textarea', 'nullable|string|max:2000'],
             'surveillance_minutes' => ['Surveillance des dossiers (minutes)', 'number', 'nullable|integer|min:5|max:59'],
             'surveillance_validation_auto' => ['Surveillance : nouveaux actes de coupe', 'select', 'nullable|in:0,1', ['0' => 'À vérifier par l’agent', '1' => 'Validés automatiquement']],
         ],
@@ -145,10 +146,17 @@ class AdministrationController extends Controller
             throw new RegleMetier('Le dossier racine n’existe pas sur ce poste.');
         }
         if (! empty($data['transports_historiques_racine']) && ! is_dir($data['transports_historiques_racine'])) {
-            throw new RegleMetier('Le dossier DRF TRANSPORT n’existe pas sur ce poste.');
+            throw new RegleMetier('Le dossier du Drive des autorisations de transport n’existe pas sur ce poste.');
         }
-        if (! empty($data['coupes_surveillees_racine']) && ! is_dir($data['coupes_surveillees_racine'])) {
-            throw new RegleMetier('Le dossier des coupes surveillé n’existe pas sur ce poste.');
+        foreach (preg_split('/\R/', (string) ($data['transports_historiques_dossiers'] ?? '')) as $d) {
+            if (trim($d) !== '' && ! is_dir(rtrim((string) ($data['transports_historiques_racine'] ?? ''), '\\/').'/'.trim($d))) {
+                throw new RegleMetier('Le sous-dossier « '.trim($d).' » n’existe pas dans le dossier du Drive des transports.');
+            }
+        }
+        foreach (preg_split('/\R/', (string) ($data['coupes_surveillees_racine'] ?? '')) as $d) {
+            if (trim($d) !== '' && ! is_dir(trim($d))) {
+                throw new RegleMetier('Le dossier des coupes « '.trim($d).' » n’existe pas sur ce poste.');
+            }
         }
         $avant = [];
         foreach ($data as $cle => $valeur) {

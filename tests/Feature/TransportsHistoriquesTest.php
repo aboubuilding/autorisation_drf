@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\{AutorisationCoupe, FichierTransportHistorique, Operateur, Parametre, TransportHistorique};
+use App\Services\TransportsHistoriques\AutorisationsCiteesService;
 use App\Services\TransportsHistoriques\{ExtracteurTransport, TransportsHistoriquesService};
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,8 +98,11 @@ class TransportsHistoriquesTest extends TestCase
         $this->assertSame('sans_transport', FichierTransportHistorique::where('nom_fichier', 'lettre.docx')->value('statut'));
 
         $this->assertSame(1, $service->classer());
-        $rangement = TransportsHistoriquesService::RANGEMENT.'/Avec autorisation de coupe/2020/';
-        Storage::disk('archive')->assertExists($rangement.$retenu->fichier->nom_fichier);
+        // Rangement par sous-dossier du Drive (celui du fichier retenu) et par année
+        $fichier = $retenu->fichier->refresh();
+        $rangement = TransportsHistoriquesService::RANGEMENT.'/'.AutorisationsCiteesService::dossierDrive($fichier->chemin).'/2020/'.$fichier->nom_fichier;
+        $this->assertSame([$rangement], $fichier->classements);
+        Storage::disk('archive')->assertExists($rangement);
         // Une nouvelle vérification ne relit rien ; les originaux sont intacts
         $this->assertSame(['trouves' => 4, 'nouveaux' => 0], $service->inventorier());
         foreach ($originaux as $chemin => $empreinte) {
@@ -141,7 +145,7 @@ class TransportsHistoriquesTest extends TestCase
         // Autorisation de coupe citée (N°12-T/FICTIF/DRF du 08 juillet 2020) : absente de la base, puis reconnue par date et bénéficiaire
         $admin = $this->utilisateur('administrateur');
         $this->actingAs($admin)->get(route('transports-historiques.show', $retenu))->assertOk()
-            ->assertSee('N° 12-T/FICTIF/DRF')->assertSee('n’a pas été retrouvée parmi les actes de coupe', false);
+            ->assertSee('N° 12-T/FICTIF/DRF')->assertSee('elle est seulement mentionnée', false);
         $coupe = AutorisationCoupe::create(['type_autorisation_id' => $this->type('COUPE_ECLAIRCIE')->id, 'statut' => 'valide', 'source' => 'importe',
             'beneficiaire_id' => Operateur::create(['raison_sociale' => 'Monsieur EXEMPLE Kossi'])->id, 'annee' => 2020, 'date_signature' => '2020-07-08',
             'dossier_valide' => true, 'nb_pieds' => 12, 'created_by' => 1]);

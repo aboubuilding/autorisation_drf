@@ -19,6 +19,8 @@
         @if (request()->boolean('recents'))<input type="hidden" name="recents" value="1">@endif
         <x-filtre nom="operateur" label="Opérateur" :url="route('transports.operateurs')" :choisi="$operateurChoisi" />
         <x-filtre nom="importation" label="Importation" />
+        <x-filtre nom="coupe" label="Coupe citée" />
+        <x-filtre nom="liee" label="Liée à" :options="['coupe' => 'Une autorisation de coupe', 'importation' => 'Une autorisation d’importation', 'aucune' => 'Ni l’une ni l’autre']" />
         <x-filtre nom="source" label="Source" :options="\App\Enums\SourceDonnee::options()" />
         <x-filtre nom="du" label="Signée du" type="date" />
         <x-filtre nom="au" label="au" type="date" />

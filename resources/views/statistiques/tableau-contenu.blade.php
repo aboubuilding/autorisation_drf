@@ -78,10 +78,22 @@
         <x-carte titre="Origine des transports">
             <x-barres :lignes="collect(\App\Enums\SourceDonnee::cases())->map(fn ($s) => (object) ['libelle' => $s->libelle(), 'valeur' => (int) ($sources[$s->value] ?? 0),
                 'lien' => $detail('transports.index', ['source' => $s->value]), 'note' => null])
-                ->push((object) ['libelle' => 'Lus dans le Drive (DRF TRANSPORT)', 'valeur' => (int) ($sources['drive'] ?? 0), 'lien' => $detail('transports.index', ['origine' => 'drive']), 'note' => null])
+                ->push((object) ['libelle' => 'Lus dans le Drive', 'valeur' => (int) ($sources['drive'] ?? 0), 'lien' => $detail('transports.index', ['origine' => 'drive']), 'note' => null])
                 ->filter(fn ($l) => $l->valeur > 0)" />
         </x-carte>
+        @if (! empty($liens) && ($sources['drive'] ?? 0) > 0)
+        <x-carte titre="Autorisations liées (actes du Drive)">
+            @php $nDrive = max(1, (int) $sources['drive']); $pc = fn ($n) => round(100 * $n / $nDrive).' % des actes du Drive'; @endphp
+            <x-barres :lignes="collect([
+                (object) ['libelle' => 'Liés à une autorisation de coupe', 'valeur' => $liens['coupe'], 'lien' => $detail('transports.index', ['origine' => 'drive', 'liee' => 'coupe']), 'note' => $pc($liens['coupe'])],
+                (object) ['libelle' => 'Liés à une autorisation d’importation', 'valeur' => $liens['importation'], 'lien' => $detail('transports.index', ['origine' => 'drive', 'liee' => 'importation']), 'note' => $pc($liens['importation'])],
+                (object) ['libelle' => 'Sans autorisation citée (constat, enlèvement, vente…)', 'valeur' => $liens['aucune'], 'lien' => $detail('transports.index', ['origine' => 'drive', 'liee' => 'aucune']), 'note' => $pc($liens['aucune'])],
+                (object) ['libelle' => 'Avec une quittance citée', 'valeur' => $liens['quittance'], 'lien' => null, 'note' => $pc($liens['quittance'])],
+            ])->filter(fn ($l) => $l->valeur > 0)" />
+        </x-carte>
         @endif
+        @endif
+        @include('statistiques.quotas', ['nature' => 'importation', 'titre' => 'Quotas des importations reconstituées', 'couleur' => null])
     </div>
     <div class="{{ $sansTransport ? 'col-12' : 'col-xl-6' }}">
         <h3 class="famille-titre"><i class="puce puce-coupe"></i> Coupe et dégagement</h3>
@@ -90,6 +102,7 @@
                 <div class="col-sm-4"><div class="mesure"><span>{{ $libelle }}</span><strong>{{ Format::nombre($coupes['total'][$cle], $decimales) }}</strong></div></div>
             @endforeach
         </div>
+        @include('statistiques.quotas', ['nature' => 'coupe', 'titre' => 'Quotas des coupes citées par les transports', 'couleur' => 'coupe'])
         @foreach (['types' => 'Par type d’acte', 'regions' => 'Par région', 'prefectures' => 'Par préfecture'] as $cle => $titre)
             <x-carte :titre="$titre">
                 <x-barres :couleur="'coupe'" :lignes="$barres($coupes[$cle])->map(fn ($l) => (object) ['libelle' => $l->libelle, 'valeur' => $l->nombre, 'lien' => null,

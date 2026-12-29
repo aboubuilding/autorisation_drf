@@ -31,8 +31,8 @@ Artisan::command('drf:consolider', function (ConsolidationService $consolidation
     }
 })->purpose('Consolide les dossiers des postes');
 
-Artisan::command('drf:transports-historiques {--inventaire} {--lire} {--classer} {--limite=} {--minutes=}', function (\App\Services\TransportsHistoriques\TransportsHistoriquesService $service) {
-    $tout = ! $this->option('inventaire') && ! $this->option('lire') && ! $this->option('classer');
+Artisan::command('drf:transports-historiques {--inventaire} {--lire} {--classer} {--liens : autorisations de coupe et d’importation citées, quittances et quotas} {--limite=} {--minutes=}', function (\App\Services\TransportsHistoriques\TransportsHistoriquesService $service) {
+    $tout = ! $this->option('inventaire') && ! $this->option('lire') && ! $this->option('classer') && ! $this->option('liens');
     if ($tout || $this->option('inventaire')) {
         $r = $service->inventorier();
         $this->info("Inventaire : {$r['trouves']} fichier(s) de transport, {$r['nouveaux']} nouveau(x) à lire.");
@@ -43,9 +43,13 @@ Artisan::command('drf:transports-historiques {--inventaire} {--lire} {--classer}
         $this->info("Lecture : $n fichier(s) lu(s), {$service->restants()} restant(s).");
     }
     if ($tout || $this->option('classer')) {
-        $this->info('Rangement : '.$service->classer().' fichier(s) copié(s) dans '.\App\Services\TransportsHistoriques\TransportsHistoriquesService::RANGEMENT.'.');
+        $secondes = $this->option('minutes') ? 60 * (int) $this->option('minutes') : null;
+        $this->info('Rangement : '.$service->classer($secondes).' fichier(s) copié(s) dans '.\App\Services\TransportsHistoriques\TransportsHistoriquesService::RANGEMENT.'.');
     }
-})->purpose('Lit le dossier des anciens transports et range une copie par année');
+    if ($this->option('liens')) {
+        $this->info('Liens : '.app(\App\Services\TransportsHistoriques\AutorisationsCiteesService::class)->reconstituer().' autorisation(s) de coupe ou d’importation citée(s).');
+    }
+})->purpose('Lit les dossiers de transport du Drive, relie les transports aux autorisations citées et range une copie par sous-dossier et par année');
 
 Artisan::command('drf:surveiller {--complet : contrôle aussi les fichiers déjà connus, pour reprendre ceux qui ont été modifiés}', function (\App\Services\SurveillanceService $surveillance) {
     $r = $surveillance->executer((bool) $this->option('complet'), function (string $dossier, array $r) {

@@ -23,9 +23,19 @@ class SurveillanceService
 
     public function racineCoupes(): ?string
     {
-        $r = trim((string) Parametre::valeur('coupes_surveillees_racine'));
+        return $this->racinesCoupes()[0] ?? null;
+    }
 
-        return $r !== '' ? rtrim(str_replace('\\', '/', $r), '/') : null;
+    /**
+     * Dossiers des coupes surveillés, un par ligne (ex. DOSSIERS_COUPE, puis le sous-dossier « AUTORISATION DE COUPE »
+     * du dossier des transports).
+     *
+     * @return string[]
+     */
+    public function racinesCoupes(): array
+    {
+        return collect(preg_split('/\R/', (string) Parametre::valeur('coupes_surveillees_racine')))
+            ->map(fn ($r) => rtrim(str_replace('\\', '/', trim($r)), '/'))->filter()->unique()->values()->all();
     }
 
     /** @return array{coupes: ?array, transports: ?array} */
@@ -46,8 +56,18 @@ class SurveillanceService
     private function passage(bool $complet, ?callable $suivi): array
     {
         $resultat = ['coupes' => null, 'transports' => null];
-        if (($racine = $this->racineCoupes()) && is_dir($racine)) {
-            $resultat['coupes'] = $this->coupes($racine, $complet) + ['ranges' => $this->classerCoupes(10 * 60)];
+        foreach ($this->racinesCoupes() as $rang => $racine) {
+            if (! is_dir($racine)) {
+                continue;
+            }
+            // Le premier dossier garde ses chemins relatifs ; les suivants sont préfixés de leur nom (pas de collision)
+            $r = $this->coupes($racine, $complet, 50 * 60, $rang > 0 ? basename($racine) : null);
+            $resultat['coupes'] = $resultat['coupes'] === null ? $r : [
+                'nouveaux' => $resultat['coupes']['nouveaux'] + $r['nouveaux'], 'ajoutes' => $resultat['coupes']['ajoutes'] + $r['ajoutes'],
+                'deja' => $resultat['coupes']['deja'] + $r['deja'], 'lots' => array_merge($resultat['coupes']['lots'], $r['lots'])];
+        }
+        if ($resultat['coupes'] !== null) {
+            $resultat['coupes'] += ['ranges' => $this->classerCoupes(10 * 60)];
             $suivi && $suivi('coupes', $resultat['coupes']);
         }
         $racine = $this->transports->racine();
@@ -55,7 +75,7 @@ class SurveillanceService
             $inventaire = $this->transports->inventorier($complet);
             // Lecture bornée dans le temps : le reste est repris au passage suivant
             $lus = $this->transports->restants() ? $this->transports->lire(null, 10 * 60) : 0;
-            $ranges = $lus ? $this->transports->classer(5 * 60) : 0;
+            $ranges = $this->transports->classer(5 * 60); // reprend aussi les fichiers pas encore rangés
             $resultat['transports'] = ['nouveaux' => $inventaire['nouveaux'], 'lus' => $lus, 'ranges' => $ranges, 'restants' => $this->transports->restants()];
             $suivi && $suivi('transports', $resultat['transports']);
         }
@@ -70,7 +90,7 @@ class SurveillanceService
      *
      * @return array{nouveaux: int, ajoutes: int, deja: int, lots: int[]}
      */
-    public function coupes(string $racine, bool $complet = false, ?int $secondes = 50 * 60): array
+    public function coupes(string $racine, bool $complet = false, ?int $secondes = 50 * 60, ?string $prefixe = null): array
     {
         $fin = $secondes ? microtime(true) + $secondes : null;
         $vus = FichierSurveille::where('source', 'coupes')->pluck('id', 'cle');
@@ -85,7 +105,8 @@ class SurveillanceService
             if ($fin && microtime(true) > $fin) {
                 break; // la suite est reprise au passage suivant
             }
-            $relatif = ltrim(substr(str_replace('\\', '/', $f->getPathname()), strlen($racine)), '/');
+            $dansRacine = ltrim(substr(str_replace('\\', '/', $f->getPathname()), strlen($racine)), '/');
+            $relatif = ($prefixe ? "$prefixe/" : '').$dansRacine;
             if (! in_array(strtolower($f->getExtension()), self::EXTENSIONS, true) || str_starts_with($f->getFilename(), '~')) {
                 continue;
             }
@@ -112,9 +133,9 @@ class SurveillanceService
 
                 continue;
             }
-            $dossier = str_contains($relatif, '/') ? strtok($relatif, '/') : $nom;
+            $dossier = str_contains($dansRacine, '/') ? strtok($dansRacine, '/') : $nom;
             $lot = $lots[$dossier] ??= $this->reprise->ouvrirLot("$nom / $dossier (surveillance du ".now()->format('d/m/Y').')', $this->compteSysteme());
-            $element = $this->reprise->ajouterAuLot($lot, "$nom/$relatif", $contenu);
+            $element = $this->reprise->ajouterAuLot($lot, "$nom/$dansRacine", $contenu);
             FichierSurveille::create($ligne + ['resultat' => 'ajoute', 'lot_id' => $lot->id, 'element_id' => $element?->id]);
             $ajoutes++;
         }

@@ -253,3 +253,38 @@ html[data-theme="dark"] .synthese-entete h3, html[data-theme="dark"] .synthese-c
 }
 html[data-theme="dark"] .type-carte.type-coupe { border-top-color: #c77700; }
 html[data-theme="dark"] .type-carte.type-transport { border-top-color: #1f9d6f; }
+
+/* ===== Activité du jour ===== */
+.jour-hero { align-items: center; }
+.jour-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.jour-choix { display: flex; gap: .5rem; }
+.jour-choix .form-control { width: 170px; }
+.jour-hero .btn-light { --bs-btn-bg: rgba(255, 255, 255, .14); --bs-btn-border-color: rgba(255, 255, 255, .35); --bs-btn-color: #fff;
+    --bs-btn-hover-bg: rgba(255, 255, 255, .24); --bs-btn-hover-border-color: #fff; --bs-btn-hover-color: #fff; }
+.btn-jaune { --bs-btn-color: var(--drf-green-dark); --bs-btn-bg: var(--drf-yellow); --bs-btn-border-color: var(--drf-yellow);
+    --bs-btn-hover-color: var(--drf-green-dark); --bs-btn-hover-bg: #f2c200; --bs-btn-hover-border-color: #f2c200; font-weight: 700; }
+a.btn-jaune, a.btn-jaune:hover { color: var(--drf-green-dark) !important; }
+.jour-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.jour-chiffre { --teinte: var(--drf-ink-soft); --fond: #eef1ee; display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem; color: inherit; text-decoration: none;
+    background: var(--drf-surface); border: 1px solid var(--drf-border); border-top: 3px solid var(--teinte); border-radius: var(--drf-radius); }
+a.jour-chiffre:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .07); }
+.jour-chiffre--coupe { --teinte: #c77700; --fond: #fdf1e1; }
+.jour-chiffre--transport { --teinte: var(--drf-green); --fond: var(--drf-mint); }
+.jour-chiffre--alerte { --teinte: var(--drf-warning); --fond: #fbf0dc; }
+.jour-chiffre__icone { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 12px; background: var(--fond); color: var(--teinte); font-size: 1.15rem; }
+.jour-chiffre strong { display: block; font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.jour-chiffre small { display: block; color: var(--drf-ink-soft); font-size: .8rem; margin-top: .15rem; }
+.jour-bloc { margin-bottom: 1.25rem; border-top: 3px solid var(--teinte, var(--drf-green)); }
+.jour-bloc--coupe { --teinte: #c77700; }
+.jour-bloc--transport { --teinte: var(--drf-green); }
+.jour-bloc .card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.jour-bloc h3 { margin: 0; font-size: 1.15rem; }
+.jour-bloc h3 > i { color: var(--teinte); margin-right: .3rem; }
+.jour-bloc h3 .badge { background: var(--teinte); font-family: var(--drf-font); font-size: .8rem; vertical-align: middle; }
+html[data-theme="dark"] .jour-chiffre { --fond: rgba(255, 255, 255, .06); background: var(--drf-dark-surface); border-color: var(--drf-dark-border); color: var(--drf-mint); }
+html[data-theme="dark"] .jour-chiffre small { color: rgba(255, 255, 255, .65); }
+@media (max-width: 991.98px) { .jour-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .jour-chiffres { grid-template-columns: 1fr; } .jour-choix .form-control { width: 140px; } }
+
+/* Statut du quota mis en avant dans la fiche d’une autorisation citée (taille en px : le thème réduit le rem) */
+.badge-quota { font-size: 14px; padding: .4em .7em; }

@@ -39,7 +39,7 @@ class Menu
             })->all();
 
             $actif = $famille ? ($contexte === $famille || ($contexte === null && request()->routeIs(...explode('|', $motif))))
-                : request()->routeIs(...explode('|', $motif));
+                : request()->routeIs(...explode('|', $motif)) && ! ($contexte === 'coupe' && request()->routeIs('citees.*'));
             if (request()->route('ressource') === 'utilisateurs') {
                 $actif = $libelle === 'Administration';
             }
@@ -61,6 +61,13 @@ class Menu
         }
         if ($r->routeIs('transports.*', 'transports-historiques.*')) {
             return 'transport';
+        }
+        // Coupes citées par les transports : menu des coupes ; importations reconstituées : menu Importations et quotas
+        if ($r->routeIs('citees.*')) {
+            $citee = $r->route('citee');
+            $nature = $citee instanceof \App\Models\AutorisationCitee ? $citee->nature : $r->query('nature', 'coupe');
+
+            return $nature === 'coupe' ? 'coupe' : null;
         }
         if ($r->routeIs('masse.*') && $r->integer('type')) {
             return TypeAutorisation::find($r->integer('type'))?->famille->value;

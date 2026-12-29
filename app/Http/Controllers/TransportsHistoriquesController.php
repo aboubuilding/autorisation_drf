@@ -99,7 +99,8 @@ class TransportsHistoriquesController extends Controller
 
         return view('transports-historiques.show', ['acte' => $acte, 'autres' => $acte->fichier->actes()->where('id', '!=', $acte->id)->get(),
             'copies' => TransportHistorique::where('doublon_de', $acte->id)->with('fichier')->limit(50)->get(),
-            'coupes' => app(\App\Services\TransportsHistoriques\CoupeLiee::class)->pour($acte, auth()->user())]);
+            'coupes' => app(\App\Services\TransportsHistoriques\CoupeLiee::class)->pour($acte, auth()->user()),
+            'importations' => $acte->citees()->where('nature', 'importation')->get()]);
     }
 
     /** Fichier d'origine, remis tel quel (seuls les fichiers inventoriés sont servis). */

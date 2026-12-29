@@ -3,6 +3,7 @@
 @section('icone', 'fa-gauge-high')
 @section('fil', 'Tableau de bord')
 @section('actions')
+    <a class="btn btn-outline-primary" href="{{ route('jour') }}"><i class="fas fa-calendar-day"></i> Activité du jour</a>
     @can('create', \App\Models\Transport::class)<a class="btn btn-primary" href="{{ route('transports.create') }}"><i class="fas fa-plus"></i> Nouvelle autorisation</a>@endcan
     @can('depot.traiter')<a class="btn btn-outline-primary" href="{{ route('depot.index') }}"><i class="fas fa-rotate"></i> Actualiser la boîte de dépôt</a>@endcan
 @endsection

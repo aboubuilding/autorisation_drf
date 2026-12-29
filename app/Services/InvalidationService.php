@@ -49,6 +49,9 @@ class InvalidationService
                 $doc->update(['valide' => $valide]);
                 \Illuminate\Support\Facades\Cache::forget('menu.types_avec_documents');
                 \App\Support\CacheDrive::oublier(); // l'acte n'est plus (ou de nouveau) compté
+                // Quota des autorisations de coupe ou d'importation qu'il cite
+                $citees = app(\App\Services\TransportsHistoriques\AutorisationsCiteesService::class);
+                $citees->recalculer($citees->idsPour($doc));
             } else {
                 // Verrou, règles de la famille, quota, JSON archivé et journal : comme la décision après impression
                 $this->dossiers->decider($doc, $valide);

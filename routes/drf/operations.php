@@ -15,6 +15,10 @@ Route::controller(SourceController::class)->prefix('dossiers-source')->name('sou
     Route::post('/{source}/annuler', 'annuler')->name('annuler');
 });
 Route::get('/quotas', [QuotaController::class, 'index'])->name('quotas.index');
+// Autorisations de coupe et d'importation citées par les transports du Drive (reconstituées) : quotas
+Route::get('/autorisations-citees', [\App\Http\Controllers\CiteeController::class, 'index'])->name('citees.index');
+Route::get('/autorisations-citees/export', [\App\Http\Controllers\CiteeController::class, 'export'])->name('citees.export');
+Route::get('/autorisations-citees/{citee}', [\App\Http\Controllers\CiteeController::class, 'show'])->whereNumber('citee')->name('citees.show');
 Route::get('/quotas/{source}/releve', [QuotaController::class, 'releve'])->name('quotas.releve');
 Route::controller(QuittanceController::class)->prefix('quittances')->name('quittances.')->group(function () {
     Route::get('/', 'index')->name('index');

@@ -15,7 +15,7 @@ class FichierTransportHistorique extends Model
 
     protected function casts(): array
     {
-        return ['date_creation' => 'date', 'date_modification' => 'date', 'lu_le' => 'datetime'];
+        return ['date_creation' => 'date', 'date_modification' => 'date', 'lu_le' => 'datetime', 'classements' => 'array'];
     }
 
     public function actes()

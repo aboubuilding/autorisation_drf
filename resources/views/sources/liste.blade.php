@@ -5,6 +5,19 @@
         <th><x-tri cle="statut">Statut</x-tri></th><th class="text-end">Actions</th>
     </x-slot:entetes>
     @foreach ($lignes as $s)
+        @if ($s instanceof \App\Models\AutorisationCitee)
+        {{-- Importation reconstituée à partir des transports du Drive qui la citent --}}
+        <tr data-href="{{ route('citees.show', $s) }}">
+            <td><a href="{{ route('citees.show', $s) }}">{{ $s->libelleNumero() }}</a><div class="sous-texte">{{ $s->date_autorisation ? \App\Support\Format::date($s->date_autorisation) : 'Date non citée' }}@if ($s->type) · {{ $s->type->libelle }}@endif</div></td>
+            <td>{{ $s->beneficiaire ?: '—' }}<div class="sous-texte">Provenance non citée</div></td>
+            <td class="text-end">{{ $s->quantite_autorisee !== null ? \App\Support\Format::nombre($s->quantite_autorisee) : '—' }} · @nombre($s->quantite_transportee)</td>
+            <td class="text-end">{{ $s->quantite_restante !== null ? \App\Support\Format::nombre($s->quantite_restante) : '—' }}
+                @if (($pc = $s->taux()) !== null)<div class="jauge mt-1" title="{{ min(100, $pc) }} % consommé"><span style="width: {{ min(100, $pc) }}%"></span></div><div class="sous-texte">{{ $pc }} % consommé</div>@endif</td>
+            <td><span class="badge text-bg-{{ $s->couleurQuota() }}">{{ $s->libelleQuota() }}</span><div class="sous-texte"><i class="fas fa-folder-open"></i> Reconstituée depuis le Drive · {{ $s->nb_transports }} transport(s)</div></td>
+            <td class="text-end"><x-actions><li><a class="dropdown-item" href="{{ route('citees.show', $s) }}"><i class="fas fa-eye fa-fw me-2"></i>Ouvrir</a></li></x-actions></td>
+        </tr>
+        @continue
+        @endif
         <tr data-href="{{ route('sources.show', $s) }}">
             <td><a href="{{ route('sources.show', $s) }}">{{ $s->reference }}</a><div class="sous-texte">@date($s->date_autorisation) · {{ $s->type->libelle }}</div></td>
             <td>{{ $s->operateur->raison_sociale }}<div class="sous-texte">{{ $s->provenance ?: '—' }}</div></td>

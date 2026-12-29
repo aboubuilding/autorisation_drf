@@ -20,10 +20,36 @@ class SourceController extends Controller
     {
         $this->authorize('viewAny', AutorisationSource::class);
 
+        // Importations saisies et importations reconstituées depuis les transports du Drive, dans une seule liste
+        $drive = $r->input('origine') === 'application' ? null : app(\App\Repositories\CiteeRepository::class)->importationsPourSources($r, $r->user());
+        $lignes = $drive === null ? Liste::paginer($this->repo->requete($r, $r->user()), $r, self::TRIABLES, 'date_autorisation')
+            : $this->avecReconstituees($r, $drive);
+
         return $this->liste($r, 'sources.index', 'sources.liste', [
-            'lignes' => Liste::paginer($this->repo->requete($r, $r->user()), $r, self::TRIABLES, 'date_autorisation'),
+            'lignes' => $lignes,
             'types' => $this->refs->types('transport', $r->user()->idsTypesAutorises()), 'operateurs' => $this->refs->operateurs(),
         ]);
+    }
+
+    /** Page de la liste commune : seules les lignes affichées sont chargées (union des identifiants triés). */
+    private function avecReconstituees(Request $r, \Illuminate\Database\Eloquent\Builder $drive): \Illuminate\Pagination\LengthAwarePaginator
+    {
+        $saisies = $r->input('origine') === 'drive' ? null : $this->repo->requete($r, $r->user())->toBase()
+            ->select(\Illuminate\Support\Facades\DB::raw("'application' as origine, autorisations_source.id, autorisations_source.reference as numero, autorisations_source.date_autorisation as date_tri"));
+        $citees = (clone $drive)->toBase()->select(\Illuminate\Support\Facades\DB::raw("'drive' as origine, autorisations_citees.id, autorisations_citees.numero, autorisations_citees.date_autorisation as date_tri"));
+        $total = ($saisies ? (clone $saisies)->count() : 0) + (clone $citees)->count();
+        $union = $saisies ? $saisies->unionAll($citees) : $citees;
+        $tri = ['reference' => 'numero', 'date' => 'date_tri'][$r->string('tri')->toString()] ?? 'date_tri';
+        $sens = $r->filled('tri') && $r->string('sens')->toString() !== 'desc' ? 'asc' : 'desc';
+        $numero = max(1, \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage());
+        $page = \Illuminate\Support\Facades\DB::query()->fromSub($union, 'u')->orderBy($tri, $sens)->orderBy('id', 'desc')->forPage($numero, 20)->get();
+        $ids = $page->groupBy('origine')->map(fn ($l) => $l->pluck('id'));
+        $sources = $this->repo->requete($r->duplicate([]), $r->user())->whereIn('autorisations_source.id', $ids['application'] ?? [])->get()->keyBy('id');
+        $reconstituees = \App\Models\AutorisationCitee::with('type')->whereIn('id', $ids['drive'] ?? [])->get()->keyBy('id');
+
+        return (new \Illuminate\Pagination\LengthAwarePaginator(
+            $page->map(fn ($l) => $l->origine === 'drive' ? $reconstituees[$l->id] ?? null : $sources[$l->id] ?? null)->filter()->values(),
+            $total, 20, $numero, ['path' => \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPath()]))->withQueryString();
     }
 
     public function export(Request $r, ExportService $export)

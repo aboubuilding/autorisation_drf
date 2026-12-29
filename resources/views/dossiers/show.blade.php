@@ -73,6 +73,32 @@
         </div>
         <div class="col-xl-7">
             @if ($cumuls !== null)<x-carte titre="Cumuls du quota" icone="fa-gauge">@include('dossiers.cumuls')</x-carte>@endif
+            @if ($d instanceof \App\Models\AutorisationCoupe)
+                {{-- Autorisations de transport du Drive qui citent cette coupe : quota de la coupe --}}
+                <x-carte titre="Autorisations de transport liées" icone="fa-truck">
+                    @forelse ($citations ?? [] as $citee)
+                        <div @class(['mb-3 pb-3 border-bottom' => ! $loop->last])>
+                            <p class="mb-1">Citée par les transports comme <strong>{{ $citee->reference() }}</strong>@if ($citee->ecart_jours) <span class="sous-texte">(date citée à {{ $citee->ecart_jours }} jour{{ $citee->ecart_jours > 1 ? 's' : '' }} de celle de l’acte : rattachement à vérifier)</span>@endif</p>
+                            @include('citees.quota', ['citee' => $citee])
+                            <x-table-drf :lignes="$citee->transports" :actions="false" data-sans-datatable>
+                                <x-slot:entetes><th>Numéro · date</th><th>Opérateur</th><th class="text-end">Transporté · restant</th><th>Quittance</th><th>Statut</th></x-slot:entetes>
+                                @foreach ($citee->transports->take(15) as $t)
+                                    <tr data-href="{{ route('transports-historiques.show', $t) }}">
+                                        <td><a href="{{ route('transports-historiques.show', $t) }}">{{ $t->numero ?: 'Sans numéro' }}</a><div class="sous-texte">{{ $t->date_signature ? \App\Support\Format::date($t->date_signature) : ($t->annee ?? '—') }}</div></td>
+                                        <td>{{ \Illuminate\Support\Str::limit($t->beneficiaire, 45) }}</td>
+                                        <td class="text-end">{{ \App\Support\Format::nombre($t->quantite_transportee ?? $t->nb_produits) }} · {{ $t->quantite_restante !== null ? \App\Support\Format::nombre($t->quantite_restante) : '—' }}</td>
+                                        <td>{{ $t->quittance_numero ? 'N° '.$t->quittance_numero : '—' }}</td>
+                                        <td>@if ($t->valide)<span class="badge text-bg-success">Valide</span>@else<span class="badge text-bg-danger">Invalidé</span>@endif</td>
+                                    </tr>
+                                @endforeach
+                            </x-table-drf>
+                            @if ($citee->transports->count() > 15)<a class="small" href="{{ route('citees.show', $citee) }}">Voir les {{ $citee->transports->count() }} autorisations de transport liées</a>@endif
+                        </div>
+                    @empty
+                        <p class="drf-vide mb-0">Aucune autorisation de transport du Drive n’a été rattachée à cet acte de coupe. Le rattachement se fait d’après le nom du bénéficiaire et la date citée par les transports (les actes de coupe repris ne portent pas de numéro).</p>
+                    @endforelse
+                </x-carte>
+            @endif
             @if (isset($chaine) && $chaine->count() > 1)
                 <x-carte titre="Origine et renouvellements" icone="fa-link">
                     <ul class="chaine">@foreach ($chaine as $c)<li><a href="{{ route('coupes.show', $c) }}">{{ $c->libelleNumero() }}</a> — @date($c->date_signature) <x-badge-statut :statut="$c->statut" /></li>@endforeach</ul>

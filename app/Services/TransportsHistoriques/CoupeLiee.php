@@ -14,7 +14,7 @@ class CoupeLiee
 {
     private const MOTS_VIDES = ['monsieur', 'madame', 'mademoiselle', 'etablissements', 'etablissement', 'ets', 'societe', 'sarl', 'les', 'des', 'et', 'pour', 'sous', 'couvert'];
 
-    /** @return list<array{numero: ?string, date: ?string, coupe: ?AutorisationCoupe, ecarts: list<string>, meme_jour: int, lien: ?string}> */
+    /** @return list<array{numero: ?string, date: ?string, coupe: ?AutorisationCoupe, citee: ?\App\Models\AutorisationCitee, ecart_jours: ?int, ecarts: list<string>, meme_jour: int, lien: ?string}> */
     public function pour(TransportHistorique $acte, User $user): array
     {
         $mots = $this->mots($acte->beneficiaire);
@@ -23,12 +23,17 @@ class CoupeLiee
             $date = $p['date'] ?? null;
             $candidats = $date ? AutorisationCoupe::dansPortee($user)->whereDate('date_signature', $date)->with('beneficiaire', 'type')->get() : collect();
             $memes = $mots ? $candidats->filter(fn ($c) => $this->correspond($mots, $this->mots($c->beneficiaire?->raison_sociale))) : collect();
+            // Autorisation citée reconstituée (quota) : son acte de coupe rattaché (date proche, même bénéficiaire) prime
+            $cle = AutorisationsCiteesService::cle('coupe', $p['numero'] ?? null, $date, $acte->beneficiaire);
+            $citee = $cle ? \App\Models\AutorisationCitee::where('cle', $cle)->first() : null;
 
-            $coupe = $memes->count() === 1 ? $memes->first() : null;
+            $coupe = $citee?->autorisation_coupe_id ? AutorisationCoupe::dansPortee($user)->with('beneficiaire', 'type')->find($citee->autorisation_coupe_id)
+                : ($memes->count() === 1 ? $memes->first() : null);
             $coupe?->load('essences.essence', 'origine', 'createur', 'validateur', 'annulateur', 'references');
 
             return [
-                'numero' => $p['numero'] ?? null, 'date' => $date, 'coupe' => $coupe,
+                'numero' => $p['numero'] ?? null, 'date' => $date, 'coupe' => $coupe, 'citee' => $citee,
+                'ecart_jours' => $citee?->autorisation_coupe_id === $coupe?->id ? $citee?->ecart_jours : 0,
                 'ecarts' => $coupe ? $this->ecarts($acte, $coupe) : [],
                 'meme_jour' => $candidats->count(),
                 'lien' => $candidats->isNotEmpty() ? route('coupes.index', ['du' => $date, 'au' => $date]) : null,
@@ -58,6 +63,12 @@ class CoupeLiee
 
     private function mots(?string $nom): array
     {
+        return self::motsDuNom($nom);
+    }
+
+    /** Mots significatifs d'un nom (trois lettres au moins, sans civilité ni forme de société). */
+    public static function motsDuNom(?string $nom): array
+    {
         preg_match_all('/[a-z]{3,}/', Str::lower(Str::ascii((string) $nom)), $m);
 
         return array_values(array_diff(array_unique($m[0]), self::MOTS_VIDES));
@@ -65,6 +76,12 @@ class CoupeLiee
 
     /** Deux mots en commun (ou tous ceux du nom le plus court s'il n'en a qu'un). */
     private function correspond(array $a, array $b): bool
+    {
+        return self::correspondent($a, $b);
+    }
+
+    /** Deux mots en commun (ou tous ceux du nom le plus court s'il n'en a qu'un). */
+    public static function correspondent(array $a, array $b): bool
     {
         $communs = count(array_intersect($a, $b));
 

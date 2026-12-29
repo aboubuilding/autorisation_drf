@@ -6,8 +6,8 @@
 </div>
 <x-table-drf :lignes="$lignes">
     <x-slot:entetes>
-        <th><x-tri cle="numero">Numéro</x-tri></th><th><x-tri cle="date">Signature</x-tri> · <x-tri cle="expiration">Expiration</x-tri></th><th>Opérateur</th>
-        <th>Produits</th><th><x-tri cle="statut">Statut</x-tri></th><th class="text-end">Actions</th>
+        <th><x-tri cle="numero">Numéro</x-tri></th><th><x-tri cle="date">Signature</x-tri> · <x-tri cle="expiration">Expiration</x-tri></th><th>Opérateur · produits</th>
+        <th>Liée à</th><th><x-tri cle="statut">Statut</x-tri></th><th class="text-end">Actions</th>
     </x-slot:entetes>
     @foreach ($lignes as $t)
         @if ($t instanceof \App\Models\TransportHistorique)
@@ -15,8 +15,8 @@
         <tr data-href="{{ route('transports-historiques.show', $t) }}">
             <td><a href="{{ route('transports-historiques.show', $t) }}">{{ $t->numero ?: 'Sans numéro' }}</a><div class="sous-texte">{{ $t->type?->libelle ?? 'Autorisation de transport' }}</div></td>
             <td>{{ $t->date_signature ? \App\Support\Format::date($t->date_signature) : ($t->annee ?? '—') }}<div class="sous-texte">@if (! $t->date_signature && $t->date_reference)pièce du @date($t->date_reference)@endif</div></td>
-            <td>{{ \Illuminate\Support\Str::limit($t->beneficiaire, 60) }}<div class="sous-texte">{{ $t->localite }}</div></td>
-            <td>{{ collect($t->produits ?? [])->filter(fn ($p) => ($p['quantite'] ?? 0) > 0)->map(fn ($p) => \App\Support\Format::nombre($p['quantite']).' '.($p['libelle'] ?? $p['famille'] ?? ''))->take(4)->implode(', ') }}</td>
+            <td>{{ \Illuminate\Support\Str::limit($t->beneficiaire, 60) }}<div class="sous-texte">{{ collect($t->produits ?? [])->filter(fn ($p) => ($p['quantite'] ?? 0) > 0)->map(fn ($p) => \App\Support\Format::nombre($p['quantite']).' '.($p['libelle'] ?? $p['famille'] ?? ''))->take(4)->implode(', ') }}@if ($t->localite) · {{ $t->localite }}@endif</div></td>
+            <td>@include('transports._liee')</td>
             <td>@if ($t->valide)<span class="badge text-bg-success">Valide</span>@else<span class="badge text-bg-danger">Invalidé</span>@endif<div class="sous-texte"><i class="fas fa-folder-open"></i> Lu dans le Drive</div></td>
             <td class="text-end">
                 <x-actions>
@@ -34,8 +34,8 @@
         <tr data-href="{{ route('transports.show', $t) }}">
             <td><a href="{{ route('transports.show', $t) }}">{{ $t->libelleNumero() }}</a><div class="sous-texte">{{ $t->type->libelle }}</div></td>
             <td>@date($t->date_signature)<div class="sous-texte">Expire : @date($t->date_expiration)@if ($t->estExpire()) <span class="badge text-bg-danger">expirée</span>@endif</div></td>
-            <td>{{ $t->operateur?->raison_sociale }}<div class="sous-texte">{{ $t->dossierSource?->reference }}</div></td>
-            <td>{{ $t->lignes->where('quantite', '>', 0)->map(fn ($l) => $l->quantite.' '.$l->produit->libelle_court)->implode(', ') }}</td>
+            <td>{{ $t->operateur?->raison_sociale }}<div class="sous-texte">{{ $t->lignes->where('quantite', '>', 0)->map(fn ($l) => $l->quantite.' '.$l->produit->libelle_court)->implode(', ') }}</div></td>
+            <td>@include('transports._liee')</td>
             <td><x-badge-statut :statut="$t->statut" /> <x-badge-decision :dossier="$t" /><div class="sous-texte">{{ $t->source->libelle() }}</div></td>
             <td class="text-end">
                 <x-actions>

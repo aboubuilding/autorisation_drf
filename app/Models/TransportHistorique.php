@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** Ancienne autorisation de transport relevée dans un fichier du dossier « DRF TRANSPORT ». */
+/** Autorisation de transport relevée dans un fichier Word du Drive (dossiers lus : Administration, Paramètres). */
 class TransportHistorique extends Model
 {
     protected $table = 'transports_historiques';
@@ -25,7 +25,7 @@ class TransportHistorique extends Model
     protected function casts(): array
     {
         return ['produits' => 'array', 'pieces' => 'array', 'anomalies' => 'array', 'teck' => 'boolean', 'valide' => 'boolean',
-            'date_signature' => 'date', 'date_reference' => 'date', 'volume_m3' => 'decimal:3'];
+            'date_signature' => 'date', 'date_reference' => 'date', 'quittance_date' => 'date', 'volume_m3' => 'decimal:3'];
     }
 
     /** Type d'autorisation de transport déduit du titre ou des produits (TypeTransportService). */
@@ -53,6 +53,12 @@ class TransportHistorique extends Model
     public function lignes()
     {
         return $this->hasMany(ProduitTransportHistorique::class, 'transport_historique_id');
+    }
+
+    /** Autorisations de coupe et d'importation citées par l'acte (reconstituées depuis les transports). */
+    public function citees()
+    {
+        return $this->belongsToMany(AutorisationCitee::class, 'transport_autorisation_citee', 'transport_historique_id', 'autorisation_citee_id');
     }
 
     public function original()

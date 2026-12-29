@@ -133,7 +133,11 @@ class CoupeController extends Controller
         $this->authorize('view', $coupe);
         $coupe->load('type', 'beneficiaire', 'essences.essence', 'references', 'origine', 'fichiers', 'signataire', 'createur', 'validateur', 'annulateur');
 
-        return view('dossiers.show', ['d' => $coupe, 'cumuls' => null,
+        // Autorisations de transport du Drive liées (autorisations citées rattachées à cet acte), les plus anciennes d'abord
+        $citations = $coupe->citations()->with(['transports' => fn ($q) => $q->where('transports_historiques.statut', 'retenu')
+            ->orderByRaw('COALESCE(transports_historiques.date_signature, transports_historiques.date_reference)')->orderBy('transports_historiques.id')])->get();
+
+        return view('dossiers.show', ['d' => $coupe, 'cumuls' => null, 'citations' => $citations,
             'erreurs' => $coupe->estModifiable() ? $this->service->erreurs($coupe) : [],
             'historique' => $this->circuit->historique($coupe), 'chaine' => $this->chaine($coupe->racine())]);
     }

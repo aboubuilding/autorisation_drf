@@ -55,7 +55,7 @@ class DossierRepository
 
     public function transportsDrive(Request $r, User $user): ?Builder
     {
-        if ($r->filled('statut') || $r->filled('importation') || $r->filled('produit') || $r->filled('itineraire')
+        if ($r->filled('statut') || $r->filled('produit') || $r->filled('itineraire')
             || $r->filled('source') || $r->input('decision') === 'attente' || $r->boolean('expirees') || $r->input('origine') === 'application') {
             return null;
         }
@@ -74,7 +74,12 @@ class DossierRepository
             ->when($r->filled('operateur'), fn ($q) => $q->where('beneficiaire', self::nomOperateur($r->input('operateur'))))
             ->when($r->filled('recherche'), fn ($q) => $q->where(fn ($w) => $w->where('beneficiaire', 'like', Liste::motif($r->input('recherche')))
                 ->orWhere('localite', 'like', Liste::motif($r->input('recherche')))))
-            ->when($r->boolean('recents'), fn ($q) => $q->where('transports_historiques.created_at', '>=', now()->subDays(self::RECENTS_JOURS)));
+            ->when($r->boolean('recents'), fn ($q) => $q->where('transports_historiques.created_at', '>=', now()->subDays(self::RECENTS_JOURS)))
+            // Autorisation d'importation ou de coupe citée (numéro), ou nature du lien
+            ->when($r->filled('importation'), fn ($q) => $q->whereHas('citees', fn ($c) => $c->where('nature', 'importation')->where('numero', 'like', Liste::motif($r->input('importation')))))
+            ->when($r->filled('coupe'), fn ($q) => $q->whereHas('citees', fn ($c) => $c->where('nature', 'coupe')->where('numero', 'like', Liste::motif($r->input('coupe')))))
+            ->when(in_array($r->input('liee'), ['coupe', 'importation'], true), fn ($q) => $q->whereHas('citees', fn ($c) => $c->where('nature', $r->input('liee'))))
+            ->when($r->input('liee') === 'aucune', fn ($q) => $q->whereDoesntHave('citees'));
     }
 
     /**
@@ -108,8 +113,8 @@ class DossierRepository
         $page->withQueryString();
 
         $ids = collect($page->items())->groupBy('origine')->map(fn ($l) => $l->pluck('id'));
-        $transports = Transport::with('type', 'operateur', 'dossierSource', 'lignes.produit')->whereIn('id', $ids['application'] ?? [])->get()->keyBy('id');
-        $actes = TransportHistorique::with('type')->whereIn('id', $ids['drive'] ?? [])->get()->keyBy('id');
+        $transports = Transport::with('type', 'operateur', 'dossierSource', 'lignes.produit', 'quittance')->whereIn('id', $ids['application'] ?? [])->get()->keyBy('id');
+        $actes = TransportHistorique::with('type', 'citees.coupe')->whereIn('id', $ids['drive'] ?? [])->get()->keyBy('id');
 
         return $page->setCollection(collect($page->items())->map(fn ($l) => $l->origine === 'drive' ? $actes[$l->id] ?? null : $transports[$l->id] ?? null)->filter()->values());
     }
@@ -122,7 +127,11 @@ class DossierRepository
                 : $q->whereHas('operateur', fn ($o) => $o->where('raison_sociale', $r->input('operateur'))))
             ->when($r->filled('importation'), fn ($q) => $q->whereHas('dossierSource', fn ($s) => $s->where('reference', 'like', Liste::motif($r->input('importation')))))
             ->when($r->filled('produit'), fn ($q) => $q->whereHas('lignes', fn ($l) => $l->where('produit_id', $r->input('produit'))->where('quantite', '>', 0)))
-            ->when($r->filled('itineraire'), fn ($q) => $q->where('itineraire_id', $r->input('itineraire')));
+            ->when($r->filled('itineraire'), fn ($q) => $q->where('itineraire_id', $r->input('itineraire')))
+            // Les transports saisis sont liés à une importation, jamais à une coupe citée
+            ->when($r->filled('coupe') || $r->input('liee') === 'coupe', fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($r->input('liee') === 'importation', fn ($q) => $q->whereNotNull('autorisation_importation_id'))
+            ->when($r->input('liee') === 'aucune', fn ($q) => $q->whereNull('autorisation_importation_id'));
     }
 
     public function coupes(Request $r, User $user): Builder

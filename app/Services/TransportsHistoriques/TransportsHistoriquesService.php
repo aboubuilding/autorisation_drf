@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 class TransportsHistoriquesService
 {
-    /** Rangement dans la racine des archives : TRANSPORTS/<origine des produits>/<année>/ (les copies faites avant restent dans _TRANSPORTS_PAR_ANNEE). */
+    /** Rangement dans la racine des archives : TRANSPORTS/<sous-dossier du Drive>/<année>/ (les copies faites avant restent dans _TRANSPORTS_PAR_ANNEE). */
     public const RANGEMENT = \App\Services\ArchiveService::TRANSPORTS;
 
     private const EXTENSIONS = ['doc', 'docx', 'docm', 'rtf'];
@@ -29,11 +29,29 @@ class TransportsHistoriquesService
         return $r !== '' ? rtrim(str_replace('\\', '/', $r), '/') : null;
     }
 
+    /**
+     * Sous-dossiers de la racine à lire (un par ligne, ex. « DOSSIERS_COUPE », « TRANSPORT 2014 - 2015 ») : tous leurs
+     * fichiers Word sont lus. Sans liste, toute la racine est parcourue, en ne gardant que les chemins qui évoquent un
+     * transport.
+     *
+     * @return string[]
+     */
+    public function dossiers(): array
+    {
+        return collect(preg_split('/\R/', (string) Parametre::valeur('transports_historiques_dossiers')))
+            ->map(fn ($d) => trim(str_replace('\\', '/', $d), " /\t"))->filter()->unique()->values()->all();
+    }
+
     private function exigerRacine(): string
     {
         $r = $this->racine();
         if (! $r || ! is_dir($r)) {
-            throw new RegleMetier('Indiquez le dossier DRF TRANSPORT dans Administration, Paramètres (rubrique Drive).');
+            throw new RegleMetier('Indiquez le dossier du Drive à lire dans Administration, Paramètres (rubrique Drive).');
+        }
+        foreach ($this->dossiers() as $d) {
+            if (! is_dir("$r/$d")) {
+                throw new RegleMetier("Le dossier « $d » est introuvable dans « $r » : vérifiez la liste des dossiers lus (Administration, Paramètres).");
+            }
         }
 
         return $r;
@@ -55,43 +73,66 @@ class TransportsHistoriquesService
         $fichiers = $cles->flip();
         $trouves = $nouveaux = 0;
         $remplaces = [];
-        $parcours = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($racine, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::UNIX_PATHS),
-            \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
-        foreach ($parcours as $f) {
-            $chemin = ltrim(substr(str_replace('\\', '/', $f->getPathname()), strlen($racine)), '/');
-            $ext = strtolower($f->getExtension());
-            if (! in_array($ext, self::EXTENSIONS, true) || str_starts_with($f->getFilename(), '~') || ! preg_match('/trans?p|trasp/i', $chemin)) {
-                continue;
-            }
-            $trouves++;
-            $empreinte = sha1($chemin);
-            if (! $complet && $connus->has($empreinte)) {
-                continue;
-            }
-            $taille = $f->getSize();
-            $cle = sha1(mb_strtolower($f->getFilename()).'|'.$taille.'|'.$f->getMTime());
-            if ($connus->has($empreinte)) {
-                if ($cles[$connus[$empreinte]] === $cle) {
+        $dossiers = $this->dossiers();
+        $vus = [];
+        foreach ($dossiers ?: [''] as $dossier) {
+            $parcours = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(rtrim("$racine/$dossier", '/'), \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::UNIX_PATHS),
+                \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
+            foreach ($parcours as $f) {
+                $chemin = ltrim(substr(str_replace('\\', '/', $f->getPathname()), strlen($racine)), '/');
+                $ext = strtolower($f->getExtension());
+                // Dossiers listés : tous les fichiers Word ; racine entière : seulement les chemins qui évoquent un transport
+                if (! in_array($ext, self::EXTENSIONS, true) || str_starts_with($f->getFilename(), '~') || (! $dossiers && ! preg_match('/trans?p|trasp/i', $chemin))) {
                     continue;
                 }
-                // Fichier modifié à la même place : la nouvelle version est relue
-                $remplaces[] = $connus[$empreinte];
-                CheminTransportHistorique::where('empreinte_chemin', $empreinte)->delete();
+                $trouves++;
+                $empreinte = sha1($chemin);
+                $vus[$empreinte] = true;
+                if (! $complet && $connus->has($empreinte)) {
+                    continue;
+                }
+                $taille = $f->getSize();
+                $cle = sha1(mb_strtolower($f->getFilename()).'|'.$taille.'|'.$f->getMTime());
+                if ($connus->has($empreinte)) {
+                    if ($cles[$connus[$empreinte]] === $cle) {
+                        continue;
+                    }
+                    // Fichier modifié à la même place : la nouvelle version est relue
+                    $remplaces[] = $connus[$empreinte];
+                    CheminTransportHistorique::where('empreinte_chemin', $empreinte)->delete();
+                }
+                if (! $fichiers->has($cle)) {
+                    $fichiers[$cle] = FichierTransportHistorique::create(['cle' => $cle, 'chemin' => $chemin, 'nom_fichier' => mb_substr($f->getFilename(), 0, 255),
+                        'extension' => $ext, 'taille' => $taille, 'nb_copies' => 0, 'statut' => $ext === 'rtf' ? 'non_lu' : 'a_lire',
+                        'message' => $ext === 'rtf' ? 'Format RTF non lu.' : null])->id;
+                    $cles[$fichiers[$cle]] = $cle;
+                    $nouveaux++;
+                }
+                CheminTransportHistorique::create(['fichier_id' => $fichiers[$cle], 'chemin' => $chemin, 'empreinte_chemin' => $empreinte]);
+                $connus[$empreinte] = $fichiers[$cle];
             }
-            if (! $fichiers->has($cle)) {
-                $fichiers[$cle] = FichierTransportHistorique::create(['cle' => $cle, 'chemin' => $chemin, 'nom_fichier' => mb_substr($f->getFilename(), 0, 255),
-                    'extension' => $ext, 'taille' => $taille, 'nb_copies' => 0, 'statut' => $ext === 'rtf' ? 'non_lu' : 'a_lire',
-                    'message' => $ext === 'rtf' ? 'Format RTF non lu.' : null])->id;
-                $cles[$fichiers[$cle]] = $cle;
-                $nouveaux++;
+        }
+        // Inventaire complet : les chemins qui ne sont plus sur le Drive (fichier supprimé, déplacé, dossier retiré de la
+        // liste) sont oubliés ; un fichier qui n'a plus aucun exemplaire est retiré avec ses actes. Jamais si rien n'a été
+        // trouvé (Drive non synchronisé).
+        if ($complet && $trouves > 0) {
+            $disparus = CheminTransportHistorique::pluck('fichier_id', 'empreinte_chemin')->diffKeys($vus);
+            foreach ($disparus->keys()->chunk(1000) as $lot) {
+                CheminTransportHistorique::whereIn('empreinte_chemin', $lot->all())->delete();
             }
-            CheminTransportHistorique::create(['fichier_id' => $fichiers[$cle], 'chemin' => $chemin, 'empreinte_chemin' => $empreinte]);
-            $connus[$empreinte] = $fichiers[$cle];
+            array_push($remplaces, ...$disparus->values()->all());
+            // Fichier encore présent ailleurs : son chemin de référence devient un exemplaire existant
+            foreach (FichierTransportHistorique::whereIn('id', $disparus->unique()->values())->whereHas('chemins')->with('chemins:id,fichier_id,chemin')->get(['id', 'chemin']) as $f) {
+                if (! $f->chemins->contains('chemin', $f->chemin)) {
+                    $f->update(['chemin' => $f->chemins->sortBy('chemin')->first()->chemin, 'classements' => null]);
+                }
+            }
         }
         // L'ancienne version d'un fichier modifié, qui n'est plus nulle part, est retirée avec ses actes
         if ($remplaces) {
             FichierTransportHistorique::whereIn('id', array_unique($remplaces))->whereDoesntHave('chemins')->get()->each->delete();
             $this->dedoublonner();
+            app(AutorisationsCiteesService::class)->reconstituer();
         }
         DB::statement('UPDATE fichiers_transport_historique f SET nb_copies = (SELECT COUNT(*) FROM chemins_transport_historique c WHERE c.fichier_id = f.id)');
         Parametre::definir('tache.transports_historiques', now()->toDateTimeString(), 'taches');
@@ -116,6 +157,10 @@ class TransportsHistoriquesService
             }
         }
         $this->dedoublonner();
+        // Nouveaux actes : autorisations de coupe et d'importation citées, quittances et quotas recalculés
+        if ($n > 0) {
+            app(AutorisationsCiteesService::class)->reconstituer();
+        }
 
         return $n;
     }
@@ -204,8 +249,9 @@ class TransportsHistoriquesService
     }
 
     /**
-     * Étape 3 : copie de chaque fichier lu, dans TRANSPORTS/<origine>/<année>/ du dossier des autorisations.
-     * Rend le nombre de fichiers rangés.
+     * Étape 3 : copie de chaque fichier lu dans TRANSPORTS/<sous-dossier du Drive>/<année>/ du dossier des autorisations,
+     * une copie pour chaque année où le fichier a des actes (un fichier d'opérateur couvre souvent plusieurs années).
+     * L'original n'est jamais modifié. Rend le nombre de fichiers rangés.
      */
     public function classer(?int $secondes = null): int
     {
@@ -213,25 +259,29 @@ class TransportsHistoriquesService
         $disque = $this->archive->disque();
         $fin = $secondes ? microtime(true) + $secondes : null;
         $n = 0;
-        $q = FichierTransportHistorique::where('statut', 'lu')->whereNull('chemin_classe')
-            ->whereHas('actes', fn ($a) => $a->where('statut', 'retenu'))->with(['actes' => fn ($a) => $a->where('statut', 'retenu')]);
+        $q = FichierTransportHistorique::where('statut', 'lu')->whereNull('classements')
+            ->whereHas('actes', fn ($a) => $a->where('statut', 'retenu'))->with(['actes' => fn ($a) => $a->where('statut', 'retenu')->select('id', 'fichier_id', 'annee')]);
         foreach ($q->lazyById(100) as $f) {
             if ($fin && microtime(true) > $fin) {
                 break;
             }
-            $acte = $f->actes->sortBy('annee')->first();
-            $dossier = self::RANGEMENT.'/'.Str::of($acte->libelleCategorie())->ascii()->replaceMatches('/[^A-Za-z0-9 \-]/', '')->trim().'/'.($acte->annee ?: 'Sans année');
-            $nom = pathinfo($f->nom_fichier, PATHINFO_FILENAME);
-            $cible = "$dossier/{$f->nom_fichier}";
-            for ($i = 2; $disque->exists($cible); $i++) {
-                $cible = "$dossier/$nom ($i).{$f->extension}";
-            }
             $contenu = @file_get_contents("$racine/{$f->chemin}");
             if ($contenu === false) {
-                continue;
+                continue; // pas encore synchronisé : repris au passage suivant
             }
-            $disque->put($cible, $contenu);
-            $f->update(['chemin_classe' => $cible]);
+            $sousDossier = Str::of(AutorisationsCiteesService::dossierDrive($f->chemin))->ascii()->replaceMatches('/[^A-Za-z0-9 ,\-\(\)\.]/', ' ')->squish()->trim(' .');
+            $nom = pathinfo($f->nom_fichier, PATHINFO_FILENAME);
+            $copies = [];
+            foreach ($f->actes->pluck('annee')->unique()->sort()->values() as $annee) {
+                $dossier = self::RANGEMENT.'/'.($sousDossier->isEmpty() ? 'Sans dossier' : $sousDossier).'/'.($annee ?: 'Sans année');
+                $cible = "$dossier/{$f->nom_fichier}";
+                for ($i = 2; $disque->exists($cible); $i++) {
+                    $cible = "$dossier/$nom ($i).{$f->extension}";
+                }
+                $disque->put($cible, $contenu);
+                $copies[] = $cible;
+            }
+            $f->update(['classements' => $copies, 'chemin_classe' => $copies[0] ?? null]);
             $n++;
         }
 

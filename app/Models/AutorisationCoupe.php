@@ -44,6 +44,12 @@ class AutorisationCoupe extends Model
         return $this->hasMany(AutorisationCoupe::class, 'autorisation_origine_id');
     }
 
+    /** Autorisations de coupe citées par des transports du Drive et rattachées à cet acte (quota, transports liés). */
+    public function citations()
+    {
+        return $this->hasMany(AutorisationCitee::class, 'autorisation_coupe_id');
+    }
+
     public function essences()
     {
         return $this->hasMany(LigneEssence::class, 'autorisation_coupe_id');

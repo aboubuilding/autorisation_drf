@@ -4,7 +4,7 @@
 // capacité] ; « groupe » = troisième niveau ; « types » = un groupe par type de document de la famille du menu
 // (App\Support\Menu), y compris les types des actes de transport lus dans le Drive. Un menu de famille est actif sur toute page de cette famille (fiches, impression, annulations…).
 return [
-    ['Tableau de bord', 'fa-gauge-high', 'tableau-de-bord', [
+    ['Tableau de bord', 'fa-gauge-high', 'tableau-de-bord|jour', [
         ['Vue d’ensemble', 'tableau-de-bord', [], 'consulter'],
     ]],
     ['Autorisations de coupe', 'fa-tree', 'coupes.*', [
@@ -13,6 +13,7 @@ return [
             ['Ajoutées récemment', 'coupes.index', ['recents' => 1], 'consulter'],
             ['Tous les actes de coupe', 'coupes.index', [], 'consulter'],
             ['Renouvellements', 'coupes.renouvellements', [], 'consulter'],
+            ['Quotas des coupes citées par les transports', 'citees.index', ['nature' => 'coupe', 'famille' => 'coupe'], 'consulter'],
             ['Saisie en masse', 'masse.create', ['famille' => 'coupe'], 'brouillon.gerer'],
             ['Aperçu et impression', 'impressions.index', ['famille' => 'coupe'], 'dossier.imprimer'],
             ['Annulations', 'annulations.index', ['famille' => 'coupe'], 'consulter'],
@@ -29,13 +30,14 @@ return [
         ]],
     ], 'transport'],
     // Les autorisations d'importation alimentent les quotas que consomment les autorisations de transport
-    ['Importations et quotas', 'fa-file-import', 'sources.*|quotas.*|quittances.*', [
+    ['Importations et quotas', 'fa-file-import', 'sources.*|quotas.*|quittances.*|citees.*', [
         ['groupe' => 'Autorisations d’importation', 'entrees' => [
             ['Nouvelle autorisation d’importation', 'sources.create', [], 'sources.gerer'],
             ['Toutes les autorisations d’importation', 'sources.index', [], 'consulter'],
             ['Ouvertes', 'sources.index', ['statut' => 'ouverte'], 'consulter'],
             ['Soldées', 'sources.index', ['statut' => 'soldee'], 'consulter'],
             ['Annulées', 'sources.index', ['statut' => 'annulee'], 'consulter'],
+            ['Reconstituées depuis le Drive', 'citees.index', ['nature' => 'importation'], 'consulter'],
         ]],
         ['groupe' => 'Suivi des quotas', 'entrees' => [
             ['Situation des quotas par importation', 'quotas.index', [], 'consulter'],
